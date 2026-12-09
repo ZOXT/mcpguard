@@ -81,7 +81,7 @@ def eval_cmd() -> None:
     """Run LangSmith evaluation experiments."""
     from mcpguard.eval.run_experiments import main
 
-    main()
+    main([])
 
 
 @app.command()

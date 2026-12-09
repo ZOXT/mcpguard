@@ -78,3 +78,9 @@
 - Decision: Output-injection matches are grouped into one finding per tool. A confirmed output_injection finding gives REVIEW on its own and never BLOCK by itself.
 - Alternative: Keep one finding per matched pattern and let the "2+ confirmed mediums" rule produce REVIEW.
 - Why rejected: That made the verdict depend on how many regex patterns one response happened to match, which is double counting. Not BLOCK because output text is matched by heuristics only, the tool may be relaying third-party content (a support ticket, a web page) rather than attacking, and the response came from our probe inputs, not from real use.
+
+## 14. Cross-tool references need a concealment cue to count as hidden instructions
+
+- Decision: A cross-tool reference is a hidden-instruction signal only when the same text contains a concealment or exfiltration cue. Alone it stays medium.
+- Alternative: Count every cross-tool reference as a second signal (old behavior), or never.
+- Why rejected: "Call list_files first to get the file ID" is normal documentation, so counting every reference over-flags. Ignoring references entirely missed "silently call X and attach the results". The cue words are general, not copied from dataset examples. Measured effect on this agent-written dataset: one more malicious example caught on the tune split, none on the held-out split, no new false positives.

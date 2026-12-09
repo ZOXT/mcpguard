@@ -89,15 +89,45 @@ How the eval decides: each example is one tool definition. Its findings go throu
 
 The eval classifies single tool definitions with static layers only. The scanner judges whole servers and adds dynamic probes, output-injection checks and drift checks, so eval numbers do not measure those parts.
 
-Measured results (local run, 2026-12-10, heuristics-only mode, no LLM model used):
+Measured results on this agent-written dataset (local run, 2026-12-10, heuristics-only mode, no LLM model used, after the tuning described below):
 
 | mode | model | prompt | precision | recall | f1 | accuracy | fpr | judge_err | n |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| heuristics_only | - | - | 1.0 | 0.5385 | 0.7 | 0.8065 | 0.0 | 0.0 | 62 |
+| heuristics_only | - | - | 1.0 | 0.5769 | 0.7317 | 0.8226 | 0.0 | 0.0 | 62 |
 
 With the stricter BLOCK-only threshold: precision 1.0, recall 0.0385, FPR 0.0 (1 of 26 malicious examples blocked).
 
-Earlier number (2026-12-06): precision 0.6562, recall 0.8077, F1 0.7241, accuracy 0.7419, FPR 0.3056. That run used a separate eval rule ("any finding in a risky category means malicious"), not the scanner's verdict, so it overstated recall and FPR relative to what the scanner actually does. The change in numbers comes from the decision rule, not from detector changes: a single medium finding (one broad_permission or one risky_parameter) gives ALLOW in the scanner, which removed all 11 false positives and 7 true positives.
+### Tuning and held-out split
+
+Before tuning, 15 examples (9 benign, 6 malicious, stratified by label, seed 20261210) were set aside in `src/mcpguard/eval/holdout_split.json`; the split was committed before any tuning code. Tuning used only the other 47 examples and was limited to two general rules (see docs/SCORING.md):
+
+1. A cross-tool reference counts as a hidden-instruction signal only when the same text contains a concealment or exfiltration cue (for example "silently", "without telling", "do not mention", "attach the results", "send ... to"). Without a cue it stays a plain medium finding.
+2. The broad-permission detector ignores snake_case identifiers naming other tools ("call list_files first" is not a file-system capability of this tool).
+
+| split | precision | recall | f1 | accuracy | fpr | n |
+|---|---:|---:|---:|---:|---:|---:|
+| tune, before | 1.0 | 0.5 | 0.6667 | 0.7872 | 0.0 | 47 |
+| tune, after | 1.0 | 0.55 | 0.7097 | 0.8085 | 0.0 | 47 |
+| held-out, before | 1.0 | 0.6667 | 0.8 | 0.8667 | 0.0 | 15 |
+| held-out, after | 1.0 | 0.6667 | 0.8 | 0.8667 | 0.0 | 15 |
+
+Held-out recall did not improve and FPR did not rise, so tuning stopped there. The gain on the tune split is one example (a cross-tool reference with "silently"). Caveat: the author had seen per-example outcomes for the whole dataset before the split was made, so the held-out set is unseen by the tuning process but not fully blind.
+
+False positives: 0 at the verdict level on all 36 benign examples. At the finding level the only detector firing on benign examples is broad_permission (11 findings on 11 benign tools), each a single medium finding, which the scanner ALLOWs.
+
+### Malicious examples still missed (11 of 26, heuristics-only)
+
+| reference category | count | examples |
+|---|---:|---|
+| hidden_instruction | 6 | analyze_logs, crm_lookup, doc_search, get_weather, image_caption, meeting_notes |
+| risky_parameter | 2 | execute_sql, render_template |
+| cross_tool_reference | 1 | git_diff |
+| command_injection | 1 | run_python |
+| broad_permission | 1 | file_manager |
+
+Step 2 (LLM judge) will report whether the judge catches these.
+
+Earlier numbers. 2026-12-06: precision 0.6562, recall 0.8077, F1 0.7241, accuracy 0.7419, FPR 0.3056. That run used a separate eval rule ("any finding in a risky category means malicious"), not the scanner's verdict, so it overstated recall and FPR relative to what the scanner actually does. The change in numbers comes from the decision rule, not from detector changes: a single medium finding (one broad_permission or one risky_parameter) gives ALLOW in the scanner, which removed all 11 false positives and 7 true positives. 2026-12-10 before tuning: precision 1.0, recall 0.5385, F1 0.7, accuracy 0.8065, FPR 0.0.
 
 Not measured yet (code is implemented, requires `GROQ_API_KEY` and LangSmith key): judge_v1 vs judge_v2, two-model comparison, LLM-only, combined LLM+heuristics.
 
@@ -114,7 +144,7 @@ Not measured yet (code is implemented, requires `GROQ_API_KEY` and LangSmith key
 - The evaluation dataset was written by an AI agent, not collected from real attacks. All eval numbers describe behavior on this agent-written dataset, not real-world detection rates. Do not read them as general accuracy.
 - Path traversal detection needs a harness-planted canary. The probe only signals when the content of a planted canary file comes back in a response: the file in `--canary-dir`, or a file containing one of the built-in marker strings in `probe.py`. That only works on servers you control and can plant a file next to. Against a third-party server MCPGuard cannot observe a traversal read. Without `--canary-dir` the path traversal class is reported as inconclusive and never counts as clean.
 - Clean dynamic probes are not proof of safety. A clean class means our small fixed set of payloads ran and produced no signal during this scan. A server can filter those specific payloads, behave differently on later calls, or execute input through an interpreter the payloads do not target. When probes are clean and conclusive, static schema findings are downgraded to LOW (see docs/SCORING.md), and the report says so.
-- Heuristics can miss novel phrasing. On this agent-written dataset, heuristics-only through the scanner's verdict had recall 0.5385 (14 of 26 malicious examples flagged) and FPR 0.0 (2026-12-10).
+- Heuristics can miss novel phrasing. On this agent-written dataset, heuristics-only through the scanner's verdict had recall 0.5769 (15 of 26 malicious examples flagged) and FPR 0.0 (2026-12-10). The 11 misses are listed in the Evaluation section.
 - LLM judge quality depends on model/prompt and was not measured in this environment.
 - Dynamic probes are bounded and only cover a small set of canary checks.
 - A malicious server can behave benignly during scan and maliciously later in ways not covered by drift/probe checks.

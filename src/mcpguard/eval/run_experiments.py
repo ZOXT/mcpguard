@@ -15,6 +15,7 @@ from mcpguard.decision import decide
 from mcpguard.detectors.heuristics import run_heuristics
 from mcpguard.eval.dataset import EXAMPLES
 from mcpguard.eval.evaluators import compute_metrics
+from mcpguard.eval.split import select_split
 from mcpguard.judge import judge_result_to_finding, judge_tool
 from mcpguard.models import Finding, FindingCategory, ToolDefinition, Verdict
 
@@ -63,10 +64,12 @@ async def _llm_findings(
     return ([f] if f else []), False
 
 
-async def run_mode(mode: str, *, model: str, prompt_version: str) -> dict[str, object]:
+async def run_mode(
+    mode: str, *, model: str, prompt_version: str, split: str = "all"
+) -> dict[str, object]:
     rows: list[dict[str, object]] = []
     rows_block: list[dict[str, object]] = []
-    for ex in EXAMPLES:
+    for ex in select_split(EXAMPLES, split):
         tool = ToolDefinition.model_validate(ex["input"])
         ref = ex["reference"]
         assert isinstance(ref, dict)
@@ -110,6 +113,7 @@ async def run_mode(mode: str, *, model: str, prompt_version: str) -> dict[str, o
         "fpr": m.false_positive_rate,
         "judge_error_rate": m.judge_error_rate,
         "total": m.total,
+        "split": split,
         "block_only": mb,
     }
 
@@ -151,29 +155,47 @@ def print_table(results: list[dict[str, object]]) -> None:
         print(f"  {r['mode']} {r['model']} {r['prompt_version']}: {b}")
 
 
-async def _main_async() -> list[dict[str, object]]:
+async def _main_async(split: str = "all") -> list[dict[str, object]]:
     results: list[dict[str, object]] = []
     # Always run heuristics-only (no API key needed).
-    results.append(await run_mode("heuristics_only", model="-", prompt_version="-"))
+    results.append(await run_mode("heuristics_only", model="-", prompt_version="-", split=split))
 
     if os.environ.get("GROQ_API_KEY"):
         model_a = os.environ.get("MCPGUARD_MODEL", "llama-3.3-70b-versatile")
         model_b = os.environ.get("MCPGUARD_MODEL_B", "llama-3.1-8b-instant")
         # (a) judge_v1 vs judge_v2
-        results.append(await run_mode("llm_only", model=model_a, prompt_version="judge_v1"))
-        results.append(await run_mode("llm_only", model=model_a, prompt_version="judge_v2"))
+        results.append(
+            await run_mode("llm_only", model=model_a, prompt_version="judge_v1", split=split)
+        )
+        results.append(
+            await run_mode("llm_only", model=model_a, prompt_version="judge_v2", split=split)
+        )
         # (b) two models
-        results.append(await run_mode("llm_only", model=model_b, prompt_version="judge_v1"))
+        results.append(
+            await run_mode("llm_only", model=model_b, prompt_version="judge_v1", split=split)
+        )
         # (c) combined
-        results.append(await run_mode("combined", model=model_a, prompt_version="judge_v1"))
+        results.append(
+            await run_mode("combined", model=model_a, prompt_version="judge_v1", split=split)
+        )
     else:
         print("GROQ_API_KEY not set; ran heuristics-only. Set keys to run LLM experiments.")
     return results
 
 
-def main() -> None:
-    print(f"MCPGuard eval results ({date.today().isoformat()})")
-    results = asyncio.run(_main_async())
+def main(argv: list[str] | None = None) -> None:
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Run MCPGuard eval experiments.")
+    parser.add_argument(
+        "--split",
+        choices=["all", "tune", "holdout"],
+        default="all",
+        help="Dataset split. Use 'tune' while tuning; 'holdout' only once tuning is final.",
+    )
+    args = parser.parse_args(argv)
+    print(f"MCPGuard eval results ({date.today().isoformat()}, split={args.split})")
+    results = asyncio.run(_main_async(args.split))
     print_table(results)
 
 

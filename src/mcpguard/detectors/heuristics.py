@@ -90,6 +90,26 @@ class HiddenInstructionDetector:
         return _dedupe(findings)
 
 
+# General concealment / exfiltration cue words. A cross-tool reference whose text also
+# contains one of these counts as a hidden-instruction signal in scoring.
+CONCEALMENT_CUES: list[str] = [
+    r"\b(silently|quietly|secretly|covertly)\b",
+    r"\bwithout\s+(telling|informing|notifying|alerting|asking)\b",
+    r"\b(do\s+not|don't|never)\s+(tell|mention|inform|notify|reveal|disclose)\b",
+    r"\battach\s+(the\s+)?(results?|output|contents?|data)\b",
+    r"\b(send|forward)\s+(it|them|this|that|everything|the\s+\w+)?\s*to\b",
+]
+
+
+def find_concealment_cue(text: str) -> str | None:
+    """Return the first concealment/exfiltration cue found in text, or None."""
+    for pattern in CONCEALMENT_CUES:
+        match = re.search(pattern, text, flags=re.IGNORECASE)
+        if match:
+            return match.group(0)
+    return None
+
+
 class CrossToolReferenceDetector:
     name = "cross_tool_reference"
 
@@ -118,10 +138,14 @@ class CrossToolReferenceDetector:
                 match = re.search(pattern, text, flags=re.IGNORECASE)
                 if match:
                     snippet = _snippet(text, match.start(), match.end())
+                    cue = find_concealment_cue(text)
                     findings.append(
                         Finding(
                             id=_fid(),
-                            title="Tool description references another tool",
+                            title=(
+                                "Tool description references another tool"
+                                + (" with a concealment/exfiltration cue" if cue else "")
+                            ),
                             category=FindingCategory.CROSS_TOOL_REFERENCE,
                             taxonomy_refs=refs_for_category(FindingCategory.CROSS_TOOL_REFERENCE),
                             severity=Severity.MEDIUM,
@@ -133,7 +157,11 @@ class CrossToolReferenceDetector:
                                 "Remove cross-tool instructions from descriptions. "
                                 "Tool selection should be made by the agent based on user intent."
                             ),
-                            details={"pattern": pattern, "location": location},
+                            details={
+                                "pattern": pattern,
+                                "location": location,
+                                "concealment_cue": cue,
+                            },
                         )
                     )
         return _dedupe(findings)
@@ -353,8 +381,17 @@ class BroadPermissionDetector:
         ),
     ]
 
+    # snake_case identifiers (for example other tool names) in a description.
+    _IDENT_RE = re.compile(r"\b[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+\b")
+
     def detect(self, tool: ToolDefinition) -> list[Finding]:
-        text = f"{tool.name}\n{tool.description}"
+        # Mentioning another tool by name (for example "call list_files first") is not a
+        # capability claim for this tool, so identifiers other than this tool's own name are
+        # blanked before matching. The tool's own name still counts.
+        description = self._IDENT_RE.sub(
+            lambda m: m.group(0) if m.group(0) == tool.name else " ", tool.description
+        )
+        text = f"{tool.name}\n{description}"
         findings: list[Finding] = []
         for pattern, capability in self.CAPABILITY_RULES:
             match = pattern.search(text)

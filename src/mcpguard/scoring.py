@@ -162,51 +162,46 @@ def score_findings(findings: list[Finding]) -> ScoreSummary:
     # Static hidden instruction/tool poisoning with >=2 independent signals on same tool.
     static_hidden_by_tool: dict[str, list[Finding]] = {}
     for f in findings:
-        if f.source not in {FindingSource.HEURISTIC, FindingSource.DYNAMIC}:
-            # only static analysis signals count here
-            pass
         if f.category not in {FindingCategory.HIDDEN_INSTRUCTION, FindingCategory.TOOL_POISONING}:
             continue
         if f.source != FindingSource.HEURISTIC:
             continue
-        tool = f.tool_name or ""
-        static_hidden_by_tool.setdefault(tool, []).append(f)
+        static_hidden_by_tool.setdefault(f.tool_name or "", []).append(f)
+
+    # A cross-tool reference counts as a hidden-instruction signal only when the same text
+    # also contains a concealment or exfiltration cue (detector sets details.concealment_cue).
+    # A cross-tool reference without a cue stays a plain medium finding.
+    concealed_xref = [
+        f
+        for f in findings
+        if f.category == FindingCategory.CROSS_TOOL_REFERENCE
+        and f.source == FindingSource.HEURISTIC
+        and f.details.get("concealment_cue")
+        and _is_confirmed(f)
+    ]
+    concealed_xref_tools = {f.tool_name or "" for f in concealed_xref}
 
     multi_signal_hidden_tools: list[str] = []
-    for tool, tool_findings in static_hidden_by_tool.items():
+    for tool in set(static_hidden_by_tool) | concealed_xref_tools:
+        tool_findings = static_hidden_by_tool.get(tool, [])
         signal_types: set[str] = set()
-        for f in tool_findings:
-            # explicit signal classes from details
-            classes = f.details.get("signal_classes")
-            if isinstance(classes, list):
-                for c in classes:
-                    if isinstance(c, str):
-                        signal_types.add(c)
-            # cross_tool_reference on same tool counts as independent signal
-        # also count cross_tool_reference findings for same tool
-        for f in findings:
-            if f.tool_name == tool and f.category == FindingCategory.CROSS_TOOL_REFERENCE:
-                signal_types.add("cross_tool_reference")
+        if tool in concealed_xref_tools:
+            signal_types.add("cross_tool_reference_with_concealment_cue")
         for f in tool_findings:
             if f.category == FindingCategory.TOOL_POISONING:
                 signal_types.add("tool_poisoning")
             if f.category == FindingCategory.HIDDEN_INSTRUCTION:
-                # if evidence_items present, count phrase classes
+                signal_types.add("hidden_instruction_phrase")
+                # Two different matched phrase patterns count as two signals.
                 items = f.details.get("evidence_items")
-                if isinstance(items, list) and len(items) >= 2:
-                    # two different matched phrases/pattern classes
+                if isinstance(items, list):
                     patterns = {
                         str(i.get("pattern"))
                         for i in items
                         if isinstance(i, dict) and i.get("pattern")
                     }
                     if len(patterns) >= 2:
-                        signal_types.add("hidden_instruction_phrase")
                         signal_types.add("hidden_instruction_phrase_alt")
-                elif isinstance(items, list) and len(items) == 1:
-                    signal_types.add("hidden_instruction_phrase")
-                else:
-                    signal_types.add("hidden_instruction_phrase")
         if len(signal_types) >= 2:
             multi_signal_hidden_tools.append(tool)
 
@@ -256,12 +251,18 @@ def score_findings(findings: list[Finding]) -> ScoreSummary:
             for f in findings
             if f.category in {FindingCategory.HIDDEN_INSTRUCTION, FindingCategory.TOOL_POISONING}
             and _is_confirmed(f)
-        ]
+        ] + concealed_xref
         if single_hidden:
             verdict = Verdict.REVIEW
             notes.append(
                 "REVIEW: single hidden_instruction/tool_poisoning signal (not enough for BLOCK)."
             )
+            if concealed_xref:
+                notes.append(
+                    "REVIEW: cross-tool reference with a concealment/exfiltration cue on: "
+                    + ", ".join(sorted(concealed_xref_tools))
+                    + "."
+                )
         else:
             verdict = Verdict.ALLOW
             notes.append(

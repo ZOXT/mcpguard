@@ -22,8 +22,8 @@ Low-confidence findings are recorded in the report but do not trigger BLOCK/REVI
 1. **BLOCK** if there is any confirmed critical finding (output_injection excluded, see rule 5).
 2. **BLOCK** if there is a dynamically confirmed exploit with `signal_detected=true`, confidence >= 0.7, and category in `path_traversal`, `command_injection`, or `ssrf`. These are observed canary signals (file content read, command execution output, or canary HTTP callback), not metadata guesses.
 3. **BLOCK** if a hidden-instruction or tool-poisoning finding is confirmed by both heuristic and LLM layers for the same tool/category (`cross_confirmed=true`).
-4. **BLOCK** if a static `hidden_instruction` or `tool_poisoning` finding has at least TWO independent signals on the same tool (for example an instruction phrase plus a cross-tool reference, or two different matched phrase classes). A single regex match alone must not BLOCK.
-5. **REVIEW** if there is any confirmed high finding, or 2+ confirmed medium findings, or a confirmed output_injection finding (instruction-like content in a tool response that is not an echo of our own probe payload), or a single confirmed hidden-instruction/tool-poisoning signal that does not meet rule 4. Output injection never gives BLOCK by itself; it can only contribute to BLOCK through another rule's finding on the same scan.
+4. **BLOCK** if a tool has at least TWO independent static hidden-instruction signals: an instruction phrase match, a second distinct phrase pattern, a tool_poisoning finding, or a cross-tool reference whose text contains a concealment or exfiltration cue (silently, quietly, secretly, without telling/informing, do not mention/tell, attach the results/output, send/forward ... to). A cross-tool reference without such a cue is not a hidden-instruction signal; it stays a plain medium finding. A single regex match alone must not BLOCK.
+5. **REVIEW** if there is any confirmed high finding, or 2+ confirmed medium findings, or a confirmed output_injection finding (instruction-like content in a tool response that is not an echo of our own probe payload), or a single confirmed hidden-instruction signal that does not meet rule 4 (including a cross-tool reference with a concealment cue on its own). Output injection never gives BLOCK by itself; it can only contribute to BLOCK through another rule's finding on the same scan.
 6. **ALLOW** otherwise.
 
 ## Dynamic negative evidence (applied before the verdict rules)
@@ -100,3 +100,7 @@ Multiple hidden-instruction heuristic matches on the same tool are grouped into 
 - Dynamic exploit detections (path traversal/command injection/SSRF) are high confidence (0.95) because they are based on observed canary signals.
 - Judge errors are recorded as `info` severity and do not affect the verdict.
 - The total weighted score is reported for context only; the verdict is based on the rule table above.
+
+## Broad-permission matching ignores other tools' names
+
+The broad-permission detector blanks snake_case identifiers in the description that are not the tool's own name before matching. "Call list_files first to get the file ID" names another tool; it does not mean this tool has file-system access. Added 2026-12-10 as tuning rule 2 (see README, Tuning and held-out split).

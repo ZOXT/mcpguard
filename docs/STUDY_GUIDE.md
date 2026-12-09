@@ -223,3 +223,15 @@ These are the three limits an interviewer is most likely to probe, and each one 
 ### Interview questions
 1. Q: Can MCPGuard detect path traversal on a public server? A: Not by observation. It needs to read back a canary it planted. On a third-party server the class is reported as inconclusive.
 2. Q: If all probes are clean, is the tool safe? A: No. It means our fixed payloads did not trigger the risk in this scan.
+
+## Step 1, TODO 7: False positives, held-out split, two tuning rules
+
+### What changed
+A stratified 15-example held-out split (seed 20261210) was committed before tuning. False positives were already 0 at verdict level; only broad_permission fires on benign examples (single mediums, ALLOWed). Two general rules were added: a cross-tool reference counts as a hidden-instruction signal only with a concealment cue, and broad_permission ignores other tools' identifiers.
+
+### Why
+calendar_create-style wording ("silently call X and attach the results") was ALLOWed. Measured on this agent-written dataset: tune recall 0.5 to 0.55, held-out recall 0.6667 to 0.6667, FPR 0.0 throughout. Held-out did not improve, so tuning stopped. 11 of 26 malicious examples are still missed.
+
+### Interview questions
+1. Q: Did your tuning work? A: On the tune split it caught one more example; on the held-out split nothing changed. I report that rather than a single combined number.
+2. Q: Was the held-out set truly blind? A: Not fully. I had seen per-example outcomes before the split. The split was committed before tuning, but my rule ideas came from examples I had seen.

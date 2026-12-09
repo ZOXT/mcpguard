@@ -31,7 +31,7 @@ MCPGuard scans MCP servers before an agent uses them. It snapshots tools, detect
    It reduces blind trust when connecting agents to MCP servers by scanning tool definitions and behavior before use.
 
 2. **How do you know it works?**
-   I have unit tests for detectors, scoring, and probe safety guards, and demo targets with ground truth. I also ran a heuristics-only evaluation on the bundled 62-example dataset through the scanner's own decision function (2026-12-10): precision 1.0, recall 0.5385, F1 0.7, accuracy 0.8065, false positive rate 0.0. So on this dataset the heuristics are precise but miss almost half the malicious examples, mostly ones with a single medium signal. LLM experiments are implemented but not yet measured.
+   I have unit tests for detectors, scoring, and probe safety guards, and demo targets with ground truth. I also ran a heuristics-only evaluation through the scanner's own decision function on this agent-written 62-example dataset (2026-12-10): precision 1.0, recall 0.5769, F1 0.7317, accuracy 0.8226, false positive rate 0.0. These are numbers on this dataset, not general accuracy. I tuned with a 15-example held-out split made first; held-out recall stayed at 0.6667 (4 of 6) before and after, so the tuning did not generalize measurably. 11 of 26 malicious examples are still missed, 6 of them hidden-instruction phrasings the regexes do not cover. LLM experiments are implemented but not yet measured.
 
 3. **What does it miss?**
    It can miss novel prompt-injection phrasing, attacks that only trigger under specific multi-step conditions, malicious behavior in server code not exposed through tool metadata/probes, and non-local runtime attacks after approval. It also currently has limited probe coverage.
