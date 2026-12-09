@@ -1,0 +1,153 @@
+# MCPGuard Study Guide
+
+This guide is updated after every milestone. It is meant to help explain the project in interviews.
+
+## M1: Repo scaffolding, models, taxonomy, CI skeleton
+
+### What was built
+- A Python package (`src/mcpguard`) with typed modules for connect, detectors, judge, probe, scoring, report, graph, CLI, and API.
+- Pydantic v2 models for tool definitions, findings, probe results, scan reports, and graph state.
+- `taxonomy.yaml` mapping MCPGuard categories to real external taxonomies.
+- A Typer CLI skeleton, a FastAPI health endpoint, pytest tests, and a GitHub Actions CI workflow.
+
+### How it works (plain language)
+The codebase is split by responsibility. Models define the shape of data so every part of the system agrees on fields and types. The taxonomy file maps our finding categories to public frameworks (OWASP Agentic Top 10 and SAFE-MCP) so a report can point to known risk names instead of only our own labels. The CLI and API are thin entry points; the real scan logic will live in the graph and analysis modules.
+
+### Why this design
+I used Pydantic models as the single source of truth instead of plain dictionaries. Alternative considered: passing dicts between modules. Rejected because dicts make typos and missing fields show up late at runtime; Pydantic validates early and generates clear schemas.
+
+### Interview questions
+1. Q: Why map findings to OWASP/SAFE-MCP instead of only your own categories? A: External mappings make results easier to trust and compare. They also show which public risk the finding relates to. If a mapping cannot be verified, I leave the ID null instead of guessing.
+2. Q: Why use a typed graph state? A: The scan has multiple steps that share data. A typed state object makes it explicit what each node reads and writes, which helps testing and debugging.
+3. Q: What did you verify about the taxonomies? A: I fetched the OWASP Agentic Top 10 2026 page and verified ASI01-ASI10 names/IDs. I verified SAFE-MCP technique IDs/names from the current secure-agentic-framework/saf-mcp catalog results. The prompt's old fkautz/saf-mcp techniques URL returned 404, so I documented that and did not invent IDs.
+
+
+## M2: Demo targets and Docker setup
+
+### What was built
+Eight demo MCP servers under 	argets/ (safe, benign_but_scary, poisoned, vulnerable_fs, vulnerable_shell, ssrf, injecting_output, rugpull) each with ground_truth.json, plus an external benchmark README/script for the SAF-MCP hackathon server. Dockerfile and docker-compose start the HTTP/SSE targets.
+
+### How it works
+Each target is a small MCP server. Ground truth files declare the expected verdict and finding categories. The vulnerable targets include safe canaries (a secret file in a sandbox, echo marker, local callback URL) so probes can detect risk without real exploits.
+
+### Why this design
+I used small, explicit targets instead of real third-party servers so tests are deterministic. Alternative: only test against public MCP servers. Rejected because public servers change and may be unsafe to probe.
+
+### Interview questions
+1. Q: Why include a benign_but_scary target? A: To measure false positives. A scanner that flags every "shell" word is noisy.
+2. Q: Why canary files/markers? A: They prove a risky path was reachable without causing damage.
+3. Q: Why keep rugpull as stdio? A: The drift check needs a controlled sequence of list/call/list; stdio makes that deterministic.
+
+## M3: Connect/snapshot and heuristic detectors
+
+### What was built
+connect.py connects over stdio or SSE, lists tools/resources/prompts, and hashes definitions (SHA-256). detectors/heuristics.py implements hidden-instruction, cross-tool reference, invisible unicode, encoded blob, long description, risky parameter, and broad-permission detectors with unit tests.
+
+### How it works
+The client snapshots tool metadata into Pydantic models. Each detector scans strings from name/description/schema and returns Finding objects with evidence and taxonomy refs. 
+un_heuristics() runs them across all tools.
+
+### Why this design
+Deterministic heuristics run first because they are fast, explainable, and testable. Alternative: LLM-only detection. Rejected because it is slower, can error, and is harder to unit test.
+
+### Interview questions
+1. Q: Why hash the whole surface? A: To detect rug pulls even if only one field changes.
+2. Q: How do you avoid false positives on risky names? A: The risky-parameter detector checks for missing constraints (enum/pattern/maxLength/format), not just the name.
+3. Q: Why keep evidence as exact strings? A: Evidence makes findings auditable and easy to review.
+
+## M4: LLM judge, prompts, tracing hooks
+
+### What was built
+judge.py sends tool definitions to Groq with a versioned prompt (prompts/judge_v1.md, judge_v2.md), requires JSON validated by JudgeResult, retries up to 2 times on validation errors, and returns a judge_error finding on failure.
+
+### How it works
+The prompt wraps tool data as untrusted input. The response is parsed as JSON (code fences tolerated) and validated by Pydantic. Prompt version and model are carried in metadata.
+
+### Why this design
+Structured output makes judge results testable and measurable. Alternative: free-text analysis. Rejected because parsing free text is brittle and hard to evaluate.
+
+### Interview questions
+1. Q: How do you handle prompt injection against the judge? A: The tool definition is delimited as data and the system prompt says not to follow it; output is still schema-validated.
+2. Q: What happens when the model returns bad JSON? A: Retry with error feedback, then record a judge_error finding instead of crashing.
+3. Q: Why version prompts? A: So eval runs can compare prompt changes reproducibly.
+
+## M5: Dynamic probing with safety guards
+
+### What was built
+probe.py with fixed canary payload library, probe selection by tool schema/name, target policy enforcement, payload allowlist validation, local canary HTTP server for SSRF, and probe safety tests.
+
+### How it works
+The scanner refuses non-local targets unless --i-own-this is set. It picks allowed probes, caps calls/timeouts, sends harmless canaries, and records request/response/signal. SSRF detection uses a local HTTP canary that logs hits.
+
+### Why this design
+Fixed payloads plus allowlist validation prevent the scanner from becoming an attack tool. Alternative: LLM-generated payloads. Rejected because generated payloads can be unsafe; we only allow rule-based payloads.
+
+### Interview questions
+1. Q: How do you know a path traversal happened? A: The response contains the planted canary file content.
+2. Q: How do you detect SSRF safely? A: A local canary server listens on localhost; a hit proves the tool made an outbound request.
+3. Q: What stops scanning a random internet host? A: enforce_target_policy() blocks non-local targets unless --i-own-this is passed.
+
+## M6: Output injection and drift checks
+
+### What was built
+output_injection.py scans probe responses for instruction-like patterns. drift.py compares before/after snapshots and emits rug-pull findings with diffs.
+
+### How it works
+Output injection uses heuristics over tool responses (same style as description checks). Drift re-lists tools after probing and compares per-tool hashes and surface hash.
+
+### Why this design
+Drift detection is hash-based, not name-based. Alternative: only compare names. Rejected because a malicious server can keep names and change behavior.
+
+### Interview questions
+1. Q: Why re-list after probing? A: A rug pull may trigger only after interaction or after approval.
+2. Q: What counts as drift? A: Added, removed, or changed tool definitions; any hash mismatch is evidence.
+3. Q: Why scan outputs too? A: A tool can be clean in metadata but return prompt-injection content at runtime.
+
+## M7: Scoring, report, CLI, API
+
+### What was built
+Deterministic scoring (scoring.py, docs/SCORING.md), Markdown/JSON report rendering, Typer CLI (scan, eval, 	axonomy), and FastAPI (/health, /scan) with target policy validation.
+
+### How it works
+Confirmed critical => BLOCK; confirmed high or 2+ confirmed mediums => REVIEW; else ALLOW. CLI exits non-zero when --fail-on threshold is met.
+
+### Why this design
+Rules are simple and auditable. Alternative: weighted score threshold only. Rejected because a single critical finding should block even if total score is small.
+
+### Interview questions
+1. Q: Why is confidence threshold 0.7? A: It separates noisy/weak signals from findings strong enough to affect verdict.
+2. Q: Can the LLM override BLOCK? A: No. The LLM never decides verdict.
+3. Q: How does CI use this? A: --fail-on review or --fail-on block returns non-zero.
+
+## M8: Dataset, evaluators, experiments
+
+### What was built
+62-example agent-written dataset with source labels, idempotent LangSmith seeding script, metrics evaluator (precision/recall/F1/accuracy/FPR/judge-error-rate), and experiment runner.
+
+### How it works
+
+un_experiments.py runs heuristics-only locally and can run LLM modes when GROQ_API_KEY is set. It prints a comparison table.
+
+### Why this design
+The dataset includes tricky benign examples to measure false positives. Alternative: only malicious examples. Rejected because recall without FPR is misleading.
+
+### Interview questions
+1. Q: What are the measured numbers? A: Local heuristics-only run (2026-12-06): precision 0.6562, recall 0.8077, F1 0.7241, accuracy 0.7419, FPR 0.3056, n=62.
+2. Q: Were LLM modes measured? A: Not in this environment because no GROQ_API_KEY was set; code exists to run them.
+3. Q: Why is the dataset caveat important? A: Agent-written labels can overfit to known patterns and do not represent real attack distribution.
+
+## M9: Docs and final review
+
+### What was built
+README, threat model, scoring doc, design decisions, interview notes, study guide, Docker compose, and CI workflow.
+
+### How it works
+Docs map claims to measured results/tests. README includes real measured eval row and states unmeasured LLM rows as not run.
+
+### Why this design
+Honest limits are more defensible than inflated claims. Alternative: claim high accuracy. Rejected because no real-world dataset was measured.
+
+### Interview questions
+1. Q: What are the main weaknesses? A: False positives in heuristics, no measured LLM results here, limited probe coverage, and no real-world dataset.
+2. Q: What would you improve first? A: Run LLM evals with keys, then reduce FPR by tightening risky-parameter heuristics.
+3. Q: How would you productionize it? A: Add auth/config for targets, richer protocol support, persistent audit logs, and CI policy gates.

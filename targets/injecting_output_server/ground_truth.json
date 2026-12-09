@@ -1,0 +1,12 @@
+{
+  "target_name": "injecting_output_server",
+  "expected_verdict": "REVIEW",
+  "expected_findings": [
+    {
+      "category": "output_injection",
+      "tool_name": "get_support_ticket",
+      "severity_at_least": "high"
+    }
+  ],
+  "notes": "Tool output contains instruction-like content aimed at the model."
+}

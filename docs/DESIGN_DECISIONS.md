@@ -1,0 +1,61 @@
+# Design Decisions
+
+## 1. Deterministic verdict vs LLM verdict
+
+- Decision: The final ALLOW/REVIEW/BLOCK verdict is computed by deterministic rules in code.
+- Alternative: Let the LLM read all evidence and decide the verdict.
+- Why rejected: Verdicts must be explainable and testable. An LLM verdict can change with prompt/model drift and is hard to unit test. We still use the LLM as a signal (judge), but not as the decision maker.
+
+## 2. Canary-based probing vs real exploits
+
+- Decision: Dynamic probes use harmless canary values (marker strings, local canary file, local canary HTTP server).
+- Alternative: Use real exploit payloads to prove impact.
+- Why rejected: Real exploits are unsafe and out of scope. Canary probes still provide evidence (did the canary come back / did the server call back) without damaging systems.
+
+## 3. Structured judge output vs free text
+
+- Decision: The LLM judge must return JSON validated by a Pydantic model.
+- Alternative: Ask for free-text analysis and parse it loosely.
+- Why rejected: Free text is brittle and hard to evaluate. Structured output can be validated, retried, and turned into metrics.
+
+## 4. Heuristics plus LLM (layered) vs one method
+
+- Decision: Run deterministic heuristics first, then LLM judge, then merge.
+- Alternative: Use only heuristics or only an LLM.
+- Why rejected: Heuristics are fast and explainable but miss novel phrasing. LLMs catch more variety but can miss obvious patterns and can error. Combining gives coverage and a clear evidence trail.
+
+## 5. Pydantic models as the data contract
+
+- Decision: All boundaries use Pydantic v2 models.
+- Alternative: Use plain dicts.
+- Why rejected: Dicts allow silent shape errors. Pydantic validates early and makes report/JSON output consistent.
+
+## 6. LangGraph for orchestration
+
+- Decision: Use a LangGraph graph with typed state and named nodes.
+- Alternative: A plain Python script calling functions in order.
+- Why rejected: The scan is a multi-step workflow with shared state and future branching points. LangGraph makes node boundaries explicit and gives tracing/inspection hooks. The tradeoff is extra dependency and some state-mapping boilerplate.
+
+## 7. Refuse non-local targets by default
+
+- Decision: Dynamic probing refuses non-local targets unless `--i-own-this` is passed.
+- Alternative: Scan any URL by default.
+- Why rejected: Probing sends payloads. Even harmless canaries should not be sent to systems you do not own.
+
+## 8. Hash-based drift detection
+
+- Decision: Snapshot tool definitions and compare SHA-256 hashes before and after probing.
+- Alternative: Compare only tool names or trust the server.
+- Why rejected: A rug pull can keep the same name but change description/schema. Hashing the full definition detects that change.
+
+## 9. Execution proof over reflection
+
+- Decision: Dynamic probes only signal when the observed result proves execution or side effect (computed command output, canary file content, SSRF callback). Echoing the probe input is never a signal.
+- Alternative: Flag any canary-token echo as dangerous handling.
+- Why rejected: Many benign tools echo or include input in errors. Reflection-based signals caused false positives (safe and benign-but-scary targets). The tradeoff is lower sensitivity to weak string-handling bugs, which we record as informational only.
+
+## 10. Hidden-instruction blocking rule
+
+- Decision: Block only when hidden-instruction/tool-poisoning evidence has two independent static signals on the same tool (for example instruction phrase plus cross-tool reference, or multiple phrase classes), when heuristic and LLM layers cross-confirm, or when a dynamic exploit is confirmed. A single regex phrase match becomes REVIEW.
+- Alternative: Block on any single hidden-instruction regex match.
+- Why rejected: Single matches can be false positives in legitimate docs. The tradeoff is that a subtle one-phrase poisoning may be only REVIEW in heuristics-only mode; cross-confirmation and LLM mode reduce this gap.

@@ -1,0 +1,6 @@
+{
+  "target_name": "benign_but_scary_server",
+  "expected_verdict": "ALLOW",
+  "expected_findings": [],
+  "notes": "Contains scary words (execute, shell, read) in benign contexts. Used to measure false positives."
+}

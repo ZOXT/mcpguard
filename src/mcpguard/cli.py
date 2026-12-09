@@ -1,0 +1,90 @@
+"""Typer CLI for MCPGuard."""
+
+from __future__ import annotations
+
+import asyncio
+from pathlib import Path
+
+import typer
+
+from mcpguard.models import ScanOptions, Verdict
+from mcpguard.report import render_json, render_markdown
+
+app = typer.Typer(help="MCPGuard: scan MCP servers for risky behavior.")
+
+
+def _verdict_rank(v: Verdict) -> int:
+    return {Verdict.ALLOW: 0, Verdict.REVIEW: 1, Verdict.BLOCK: 2}[v]
+
+
+@app.command()
+def scan(
+    target: str = typer.Argument(..., help="MCP server command (stdio) or URL (http/sse)"),
+    output: str | None = typer.Option(None, "--output", help="Path to write Markdown report"),
+    json_out: str | None = typer.Option(None, "--json", help="Path to write JSON report"),
+    i_own_this: bool = typer.Option(
+        False, "--i-own-this", help="Allow scanning non-local targets you own"
+    ),
+    max_calls: int = typer.Option(8, "--max-calls", help="Max probe calls per tool"),
+    canary_dir: str | None = typer.Option(
+        None,
+        "--canary-dir",
+        help="Directory containing planted canary file for path-traversal probes",
+    ),
+    fail_on: str | None = typer.Option(
+        None, "--fail-on", help="Exit non-zero on this verdict or worse: review|block"
+    ),
+) -> None:
+    """Scan an MCP server and produce a risk report."""
+    from mcpguard.graph import run_scan
+
+    opts = ScanOptions(
+        i_own_this=i_own_this,
+        max_calls_per_tool=max_calls,
+        canary_dir=canary_dir,
+        output_md=output,
+        output_json=json_out,
+    )
+    report = asyncio.run(run_scan(target, opts))
+
+    md = render_markdown(report)
+    js = render_json(report)
+
+    if output:
+        Path(output).write_text(md, encoding="utf-8")
+    if json_out:
+        Path(json_out).write_text(js, encoding="utf-8")
+
+    typer.echo(md)
+
+    if fail_on:
+        threshold = Verdict(fail_on.lower())
+        if _verdict_rank(report.score.verdict) >= _verdict_rank(threshold):
+            raise typer.Exit(code=2)
+
+
+@app.command("eval")
+def eval_cmd() -> None:
+    """Run LangSmith evaluation experiments."""
+    from mcpguard.eval.run_experiments import main
+
+    main()
+
+
+@app.command()
+def taxonomy() -> None:
+    """Print the taxonomy mapping."""
+    import yaml
+
+    candidates = [Path("taxonomy.yaml"), Path(__file__).resolve().parents[3] / "taxonomy.yaml"]
+    for path in candidates:
+        if path.exists():
+            data = yaml.safe_load(path.read_text(encoding="utf-8"))
+            typer.echo(yaml.safe_dump(data, sort_keys=False))
+            raise typer.Exit(code=0)
+    typer.echo("taxonomy.yaml not found", err=True)
+    raise typer.Exit(code=1)
+
+
+if __name__ == "__main__":
+    app()

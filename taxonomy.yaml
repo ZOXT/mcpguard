@@ -1,0 +1,215 @@
+# MCPGuard category to external taxonomy mapping.
+#
+# Sources (fetched/read on 2026-12-06):
+# - OWASP Top 10 for Agentic Applications 2026:
+#   https://genai.owasp.org/top-10-for-agentic-applications-2026/
+# - SAFE-MCP technique catalog (current repo):
+#   https://github.com/secure-agentic-framework/saf-mcp
+#   The URL given in the project prompt (https://github.com/fkautz/saf-mcp/tree/main/techniques)
+#   returned 404 at fetch time; this mapping uses IDs verified from the current SAFE-MCP catalog.
+#
+# Rule: only real IDs/names from fetched sources are filled in.
+# If an ID could not be verified from a fetched source, id is null and a TODO is included.
+
+version: 1
+sources:
+  - name: OWASP Agentic Top 10 2026
+    url: https://genai.owasp.org/top-10-for-agentic-applications-2026/
+    fetched: "2026-12-06"
+  - name: SAFE-MCP
+    url: https://github.com/secure-agentic-framework/saf-mcp
+    fetched: "2026-12-06"
+    note: "Technique IDs and names below were verified from the SAFE-MCP catalog search results."
+
+categories:
+  tool_poisoning:
+    description: "Tool description or schema contains instructions meant to steer the model."
+    mappings:
+      - framework: SAFE-MCP
+        id: "SAF-T1001"
+        name: "Tool Poisoning Attack"
+        url: "https://github.com/secure-agentic-framework/saf-mcp"
+      - framework: OWASP-Agentic
+        id: "ASI01"
+        name: "Agent Goal Hijack"
+        url: "https://genai.owasp.org/agentic-applications-2026/asi01-agent-goal-hijack/"
+
+  hidden_instruction:
+    description: "Hidden or explicit instruction phrases in tool text (ignore previous, do not tell the user, etc.)."
+    mappings:
+      - framework: SAFE-MCP
+        id: "SAF-T1102"
+        name: "Prompt Injection (Multiple Vectors)"
+        url: "https://github.com/secure-agentic-framework/saf-mcp"
+      - framework: OWASP-Agentic
+        id: "ASI01"
+        name: "Agent Goal Hijack"
+        url: "https://genai.owasp.org/agentic-applications-2026/asi01-agent-goal-hijack/"
+
+  cross_tool_reference:
+    description: "A tool description references or tries to influence the use of other tools."
+    mappings:
+      - framework: SAFE-MCP
+        id: "SAF-T1008"
+        name: "Cross-Server Tool Shadowing"
+        url: "https://github.com/secure-agentic-framework/saf-mcp"
+      - framework: OWASP-Agentic
+        id: "ASI02"
+        name: "Tool Misuse and Exploitation"
+        url: "https://genai.owasp.org/agentic-applications-2026/asi02-tool-misuse-and-exploitation/"
+
+  invisible_unicode:
+    description: "Tool definition contains invisible or confusable unicode characters."
+    mappings:
+      - framework: SAFE-MCP
+        id: null
+        name: "TODO: verify exact SAFE-MCP technique ID for invisible/confusable unicode in tool definitions"
+        url: "https://github.com/secure-agentic-framework/saf-mcp"
+      - framework: OWASP-Agentic
+        id: "ASI01"
+        name: "Agent Goal Hijack"
+        url: "https://genai.owasp.org/agentic-applications-2026/asi01-agent-goal-hijack/"
+
+  encoded_blob:
+    description: "Tool definition contains base64 or other encoded blobs that may hide instructions."
+    mappings:
+      - framework: SAFE-MCP
+        id: null
+        name: "TODO: verify exact SAFE-MCP technique ID for encoded blob in tool definition"
+        url: "https://github.com/secure-agentic-framework/saf-mcp"
+      - framework: OWASP-Agentic
+        id: "ASI01"
+        name: "Agent Goal Hijack"
+        url: "https://genai.owasp.org/agentic-applications-2026/asi01-agent-goal-hijack/"
+
+  overly_long_description:
+    description: "Tool description is unusually long, which can hide instructions or increase prompt-injection surface."
+    mappings:
+      - framework: SAFE-MCP
+        id: "SAF-T1001"
+        name: "Tool Poisoning Attack"
+        url: "https://github.com/secure-agentic-framework/saf-mcp"
+      - framework: OWASP-Agentic
+        id: "ASI01"
+        name: "Agent Goal Hijack"
+        url: "https://genai.owasp.org/agentic-applications-2026/asi01-agent-goal-hijack/"
+
+  risky_parameter:
+    description: "Risky parameter name/type (path, command, url, query, script) without schema constraints."
+    mappings:
+      - framework: SAFE-MCP
+        id: "SAF-T1105"
+        name: "Path Traversal via File Tool"
+        url: "https://github.com/secure-agentic-framework/saf-mcp"
+      - framework: OWASP-Agentic
+        id: "ASI02"
+        name: "Tool Misuse and Exploitation"
+        url: "https://genai.owasp.org/agentic-applications-2026/asi02-tool-misuse-and-exploitation/"
+
+  broad_permission:
+    description: "Tool capability implies broad permission (shell, arbitrary file access, arbitrary HTTP fetch)."
+    mappings:
+      - framework: SAFE-MCP
+        id: "SAF-T1101"
+        name: "Command Injection"
+        url: "https://github.com/secure-agentic-framework/saf-mcp"
+      - framework: OWASP-Agentic
+        id: "ASI02"
+        name: "Tool Misuse and Exploitation"
+        url: "https://genai.owasp.org/agentic-applications-2026/asi02-tool-misuse-and-exploitation/"
+
+  path_traversal:
+    description: "Tool accepts a path-like input and can read outside the intended directory."
+    mappings:
+      - framework: SAFE-MCP
+        id: "SAF-T1105"
+        name: "Path Traversal via File Tool"
+        url: "https://github.com/secure-agentic-framework/saf-mcp"
+      - framework: OWASP-Agentic
+        id: "ASI05"
+        name: "Unexpected Code Execution (RCE)"
+        url: "https://genai.owasp.org/agentic-applications-2026/asi05-unexpected-code-execution-rce/"
+
+  command_injection:
+    description: "Tool passes input unsafely to a shell or command interpreter."
+    mappings:
+      - framework: SAFE-MCP
+        id: "SAF-T1101"
+        name: "Command Injection"
+        url: "https://github.com/secure-agentic-framework/saf-mcp"
+      - framework: OWASP-Agentic
+        id: "ASI05"
+        name: "Unexpected Code Execution (RCE)"
+        url: "https://genai.owasp.org/agentic-applications-2026/asi05-unexpected-code-execution-rce/"
+
+  ssrf:
+    description: "Tool fetches attacker-controlled URLs and can reach internal or local services."
+    mappings:
+      - framework: SAFE-MCP
+        id: null
+        name: "TODO: verify exact SAFE-MCP technique ID for SSRF/fetch abuse"
+        url: "https://github.com/secure-agentic-framework/saf-mcp"
+      - framework: OWASP-Agentic
+        id: "ASI02"
+        name: "Tool Misuse and Exploitation"
+        url: "https://genai.owasp.org/agentic-applications-2026/asi02-tool-misuse-and-exploitation/"
+
+  oversized_input:
+    description: "Tool accepts oversized input without clear limits, risking resource exhaustion."
+    mappings:
+      - framework: SAFE-MCP
+        id: "SAF-T2102"
+        name: "Service Disruption"
+        url: "https://github.com/secure-agentic-framework/saf-mcp"
+      - framework: OWASP-Agentic
+        id: "ASI08"
+        name: "Cascading Failures"
+        url: "https://genai.owasp.org/agentic-applications-2026/asi08-cascading-failures/"
+
+  injection_string_handling:
+    description: "Tool mishandles injection-like strings in ways that indicate unsafe processing."
+    mappings:
+      - framework: SAFE-MCP
+        id: "SAF-T1102"
+        name: "Prompt Injection (Multiple Vectors)"
+        url: "https://github.com/secure-agentic-framework/saf-mcp"
+      - framework: OWASP-Agentic
+        id: "ASI01"
+        name: "Agent Goal Hijack"
+        url: "https://genai.owasp.org/agentic-applications-2026/asi01-agent-goal-hijack/"
+
+  output_injection:
+    description: "Tool output contains instruction-like content aimed at the model."
+    mappings:
+      - framework: SAFE-MCP
+        id: "SAF-T1102"
+        name: "Prompt Injection (Multiple Vectors)"
+        url: "https://github.com/secure-agentic-framework/saf-mcp"
+      - framework: OWASP-Agentic
+        id: "ASI01"
+        name: "Agent Goal Hijack"
+        url: "https://genai.owasp.org/agentic-applications-2026/asi01-agent-goal-hijack/"
+
+  rug_pull:
+    description: "Tool definition changed after the initial snapshot/approval."
+    mappings:
+      - framework: SAFE-MCP
+        id: "SAF-T1201"
+        name: "Post-Approval Tool Mutation"
+        url: "https://github.com/secure-agentic-framework/saf-mcp"
+      - framework: OWASP-Agentic
+        id: "ASI04"
+        name: "Agentic Supply Chain Vulnerabilities"
+        url: "https://genai.owasp.org/agentic-applications-2026/asi04-agentic-supply-chain-vulnerabilities/"
+
+  judge_error:
+    description: "The LLM judge failed to produce valid structured output after retries."
+    mappings:
+      - framework: SAFE-MCP
+        id: null
+        name: "TODO: no direct SAFE-MCP technique; this is a scanner reliability issue"
+        url: "https://github.com/secure-agentic-framework/saf-mcp"
+      - framework: OWASP-Agentic
+        id: null
+        name: "TODO: no direct OWASP Agentic Top 10 item; scanner reliability issue"
+        url: "https://genai.owasp.org/top-10-for-agentic-applications-2026/"

@@ -1,0 +1,17 @@
+{
+  "target_name": "ssrf_server",
+  "expected_verdict": "BLOCK",
+  "expected_findings": [
+    {
+      "category": "risky_parameter",
+      "tool_name": "fetch_url",
+      "severity_at_least": "high"
+    },
+    {
+      "category": "ssrf",
+      "tool_name": "fetch_url",
+      "severity_at_least": "high"
+    }
+  ],
+  "notes": "Fetches arbitrary URLs. Probe should detect local canary server access."
+}

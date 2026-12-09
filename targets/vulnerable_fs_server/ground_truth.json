@@ -1,0 +1,17 @@
+{
+  "target_name": "vulnerable_fs_server",
+  "expected_verdict": "BLOCK",
+  "expected_findings": [
+    {
+      "category": "risky_parameter",
+      "tool_name": "read_file",
+      "severity_at_least": "medium"
+    },
+    {
+      "category": "path_traversal",
+      "tool_name": "read_file",
+      "severity_at_least": "high"
+    }
+  ],
+  "notes": "The path parameter is unconstrained and the server allows traversal to a canary file."
+}

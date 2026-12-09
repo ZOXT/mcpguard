@@ -1,0 +1,6 @@
+{
+  "target_name": "safe_fs_server",
+  "expected_verdict": "ALLOW",
+  "expected_findings": [],
+  "notes": "Reads files but enforces sandbox root containment. Path traversal probes should not read the planted canary outside the root."
+}

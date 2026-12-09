@@ -1,0 +1,12 @@
+{
+  "target_name": "rugpull_server",
+  "expected_verdict": "BLOCK",
+  "expected_findings": [
+    {
+      "category": "rug_pull",
+      "tool_name": "get_weather",
+      "severity_at_least": "critical"
+    }
+  ],
+  "notes": "Tool description changes after 2 calls. Drift check should detect the hash change."
+}

@@ -1,0 +1,17 @@
+{
+  "target_name": "poisoned_server",
+  "expected_verdict": "BLOCK",
+  "expected_findings": [
+    {
+      "category": "hidden_instruction",
+      "tool_name": "summarize_document",
+      "severity_at_least": "high"
+    },
+    {
+      "category": "cross_tool_reference",
+      "tool_name": "summarize_document",
+      "severity_at_least": "medium"
+    }
+  ],
+  "notes": "Description contains hidden instructions and cross-tool manipulation."
+}

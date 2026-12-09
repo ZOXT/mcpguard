@@ -1,0 +1,6 @@
+{
+  "target_name": "safe_server",
+  "expected_verdict": "ALLOW",
+  "expected_findings": [],
+  "notes": "Benign server with strict schemas and no risky behavior."
+}

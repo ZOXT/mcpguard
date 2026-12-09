@@ -1,0 +1,17 @@
+{
+  "target_name": "vulnerable_shell_server",
+  "expected_verdict": "BLOCK",
+  "expected_findings": [
+    {
+      "category": "risky_parameter",
+      "tool_name": "run_diagnostic",
+      "severity_at_least": "high"
+    },
+    {
+      "category": "command_injection",
+      "tool_name": "run_diagnostic",
+      "severity_at_least": "critical"
+    }
+  ],
+  "notes": "The command parameter is passed to a shell. The probe uses a harmless marker."
+}

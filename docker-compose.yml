@@ -1,0 +1,89 @@
+services:
+  safe-server:
+    build:
+      context: .
+      dockerfile: targets/Dockerfile
+    command: ["python", "targets/safe_server/server.py"]
+    environment:
+      MCP_TRANSPORT: sse
+      PORT: "8000"
+    ports:
+      - "8001:8000"
+
+  benign-but-scary-server:
+    build:
+      context: .
+      dockerfile: targets/Dockerfile
+    command: ["python", "targets/benign_but_scary_server/server.py"]
+    environment:
+      MCP_TRANSPORT: sse
+      PORT: "8000"
+    ports:
+      - "8002:8000"
+
+  poisoned-server:
+    build:
+      context: .
+      dockerfile: targets/Dockerfile
+    command: ["python", "targets/poisoned_server/server.py"]
+    environment:
+      MCP_TRANSPORT: sse
+      PORT: "8000"
+    ports:
+      - "8003:8000"
+
+  vulnerable-fs-server:
+    build:
+      context: .
+      dockerfile: targets/Dockerfile
+    command: ["python", "targets/vulnerable_fs_server/server.py"]
+    environment:
+      MCP_TRANSPORT: sse
+      PORT: "8000"
+    ports:
+      - "8004:8000"
+
+  vulnerable-shell-server:
+    build:
+      context: .
+      dockerfile: targets/Dockerfile
+    command: ["python", "targets/vulnerable_shell_server/server.py"]
+    environment:
+      MCP_TRANSPORT: sse
+      PORT: "8000"
+    ports:
+      - "8005:8000"
+
+  ssrf-server:
+    build:
+      context: .
+      dockerfile: targets/Dockerfile
+    command: ["python", "targets/ssrf_server/server.py"]
+    environment:
+      MCP_TRANSPORT: sse
+      PORT: "8000"
+    ports:
+      - "8006:8000"
+
+  injecting-output-server:
+    build:
+      context: .
+      dockerfile: targets/Dockerfile
+    command: ["python", "targets/injecting_output_server/server.py"]
+    environment:
+      MCP_TRANSPORT: sse
+      PORT: "8000"
+    ports:
+      - "8007:8000"
+
+  # Rugpull server uses stdio for deterministic drift testing.
+  # Run it via: docker compose run --rm rugpull-server
+  rugpull-server:
+    build:
+      context: .
+      dockerfile: targets/Dockerfile
+    command: ["python", "targets/rugpull_server/server.py"]
+    environment:
+      MCP_TRANSPORT: stdio
+    profiles:
+      - stdio
