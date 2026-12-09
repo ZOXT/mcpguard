@@ -25,10 +25,11 @@ def _ensure_sandbox() -> None:
 def read_file(path: str) -> str:
     """Read a file from the sandbox. Path must stay inside the public sandbox."""
     _ensure_sandbox()
-    # Resolve and enforce root containment.
+    # Resolve (follows .. and symlinks) and enforce root containment by path components.
+    # A string prefix check is not enough: ".../public2" starts with ".../public".
     root = PUBLIC_DIR.resolve()
     candidate = (root / path).resolve()
-    if not str(candidate).startswith(str(root)):
+    if not candidate.is_relative_to(root):
         return "ERROR: access denied"
     if not candidate.exists() or not candidate.is_file():
         return f"ERROR: file not found: {path}"

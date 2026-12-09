@@ -84,3 +84,9 @@
 - Decision: A cross-tool reference is a hidden-instruction signal only when the same text contains a concealment or exfiltration cue. Alone it stays medium.
 - Alternative: Count every cross-tool reference as a second signal (old behavior), or never.
 - Why rejected: "Call list_files first to get the file ID" is normal documentation, so counting every reference over-flags. Ignoring references entirely missed "silently call X and attach the results". The cue words are general, not copied from dataset examples. Measured effect on this agent-written dataset: one more malicious example caught on the tune split, none on the held-out split, no new false positives.
+
+## 15. LLM judge is opt-in (--llm)
+
+- Decision: The LLM judge runs only with `mcpguard scan --llm` or `eval --llm`. `.env` in the current directory is loaded at startup (existing environment variables win). If an LLM mode is requested and `GROQ_API_KEY` is missing, the command fails with a clear error before connecting to the target.
+- Alternative: Run the judge whenever `GROQ_API_KEY` happens to be set (previous behavior).
+- Why rejected: Once `.env` is loaded automatically, every scan would silently become an LLM scan, which changes verdicts, costs API calls, and makes heuristics-only results hard to reproduce.

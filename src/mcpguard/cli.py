@@ -13,6 +13,14 @@ from mcpguard.report import render_json, render_markdown
 app = typer.Typer(help="MCPGuard: scan MCP servers for risky behavior.")
 
 
+@app.callback()
+def _load_environment() -> None:
+    """Load .env from the current directory before any command runs."""
+    from mcpguard.config import load_env
+
+    load_env()
+
+
 def _verdict_rank(v: Verdict) -> int:
     return {Verdict.ALLOW: 0, Verdict.REVIEW: 1, Verdict.BLOCK: 2}[v]
 
@@ -36,6 +44,9 @@ def scan(
     fail_on: str | None = typer.Option(
         None, "--fail-on", help="Exit non-zero on this verdict or worse: review|block"
     ),
+    llm: bool = typer.Option(
+        False, "--llm", help="Also run the LLM judge (requires GROQ_API_KEY)."
+    ),
     target_platform: str | None = typer.Option(
         None,
         "--target-platform",
@@ -50,11 +61,20 @@ def scan(
 
     if target_platform is not None and target_platform not in {"posix", "windows"}:
         raise typer.BadParameter("--target-platform must be posix or windows")
+    if llm:
+        from mcpguard.config import LLMConfigError, require_groq_key
+
+        try:
+            require_groq_key("mcpguard scan --llm")
+        except LLMConfigError as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(code=2) from exc
     opts = ScanOptions(
         i_own_this=i_own_this,
         max_calls_per_tool=max_calls,
         canary_dir=canary_dir,
         target_platform=target_platform,  # type: ignore[arg-type]
+        use_llm=llm,
         output_md=output,
         output_json=json_out,
     )
@@ -77,11 +97,14 @@ def scan(
 
 
 @app.command("eval")
-def eval_cmd() -> None:
-    """Run LangSmith evaluation experiments."""
+def eval_cmd(
+    llm: bool = typer.Option(False, "--llm", help="Also run LLM modes (requires GROQ_API_KEY)."),
+    split: str = typer.Option("all", "--split", help="all | tune | holdout"),
+) -> None:
+    """Run evaluation experiments."""
     from mcpguard.eval.run_experiments import main
 
-    main([])
+    main(["--split", split] + (["--llm"] if llm else []))
 
 
 @app.command()

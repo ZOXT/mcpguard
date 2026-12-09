@@ -235,3 +235,15 @@ calendar_create-style wording ("silently call X and attach the results") was ALL
 ### Interview questions
 1. Q: Did your tuning work? A: On the tune split it caught one more example; on the held-out split nothing changed. I report that rather than a single combined number.
 2. Q: Was the held-out set truly blind? A: Not fully. I had seen per-example outcomes before the split. The split was committed before tuning, but my rule ideas came from examples I had seen.
+
+## Step 1, other fixes: .env, safe_fs_server containment, stray canary, CI matrix
+
+### What changed
+`.env` is loaded from the current directory (python-dotenv, environment wins). The LLM judge is opt-in via `--llm`; a missing `GROQ_API_KEY` gives a clear error. safe_fs_server now checks containment with `Path.resolve()` and `is_relative_to`. A stray canary file nobody referenced was deleted. CI runs on Python 3.11 and 3.13 on ubuntu-latest.
+
+### Why
+A new test showed the "safe" demo server leaked a file from a sibling directory `public2`, because `".../public2".startswith(".../public")` is true. The negative control itself had a path traversal bug.
+
+### Interview questions
+1. Q: What was wrong with the startswith check? A: It compares strings, not path components, so a sibling directory sharing the prefix passes. `is_relative_to` on resolved paths compares components.
+2. Q: Why make the LLM opt-in? A: Automatic `.env` loading would otherwise turn every scan into an LLM scan, changing verdicts and reproducibility.

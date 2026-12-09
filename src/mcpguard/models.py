@@ -249,6 +249,8 @@ class ScanOptions(BaseModel):
     total_timeout_seconds: float = Field(default=120.0, gt=0, le=600)
     fail_on: Verdict | None = None
     canary_dir: str | None = None
+    # Run the LLM judge (layer B). Off by default; requires GROQ_API_KEY.
+    use_llm: bool = False
     # Target OS family override for platform-specific probes: "posix" or "windows".
     # None means infer (stdio targets use the host OS; http/sse targets are unknown).
     target_platform: Literal["posix", "windows"] | None = None

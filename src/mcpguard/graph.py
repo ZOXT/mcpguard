@@ -9,11 +9,12 @@ from typing import Any, TypedDict
 from langgraph.graph import END, StateGraph
 
 from mcpguard import __version__
+from mcpguard.config import require_groq_key
 from mcpguard.connect import connect_and_snapshot
 from mcpguard.decision import decide
 from mcpguard.detectors.heuristics import run_heuristics
 from mcpguard.drift import detect_drift
-from mcpguard.judge import judge_result_to_finding, judge_tool
+from mcpguard.judge import DEFAULT_MODEL, judge_result_to_finding, judge_tool
 from mcpguard.models import (
     Finding,
     FindingCategory,
@@ -79,10 +80,11 @@ async def static_analysis_node(state: ScanState) -> ScanState:
     # Layer A: deterministic heuristics
     findings.extend(run_heuristics(snapshot.tools))
 
-    # Layer B: LLM judge (skipped if no API key; record nothing rather than crash)
+    # Layer B: LLM judge, only when explicitly requested (ScanOptions.use_llm / --llm).
     model = os.environ.get("MCPGUARD_MODEL")
     prompt_version = os.environ.get("MCPGUARD_PROMPT_VERSION", "judge_v1")
-    if os.environ.get("GROQ_API_KEY"):
+    if _opts(state).use_llm:
+        require_groq_key("LLM judge (--llm)")
         for tool in snapshot.tools:
             result = await judge_tool(tool, model=model, prompt_version=prompt_version)
             if isinstance(result, Finding):
@@ -91,9 +93,6 @@ async def static_analysis_node(state: ScanState) -> ScanState:
                 f = judge_result_to_finding(tool, result, prompt_version=prompt_version)
                 if f:
                     findings.append(f)
-    else:
-        # No key: keep heuristic-only scan working.
-        pass
 
     _set_findings(state, findings)
     return state
@@ -362,8 +361,12 @@ def build_graph() -> Any:
 async def run_scan(target: str, options: ScanOptions | None = None) -> ScanReport:
     """Run the full scan graph and return a ScanReport."""
     opts = options or ScanOptions()
-    model = os.environ.get("MCPGUARD_MODEL")
-    prompt_version = os.environ.get("MCPGUARD_PROMPT_VERSION", "judge_v1")
+    if opts.use_llm:
+        # Fail before connecting to the target, with a clear message.
+        require_groq_key("LLM judge (--llm)")
+    # Model and prompt are recorded only when the LLM layer actually runs.
+    model = os.environ.get("MCPGUARD_MODEL", DEFAULT_MODEL) if opts.use_llm else None
+    prompt_version = os.environ.get("MCPGUARD_PROMPT_VERSION", "judge_v1") if opts.use_llm else None
     meta = ScanMetadata(
         mcpguard_version=__version__,
         model=model,

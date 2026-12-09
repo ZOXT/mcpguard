@@ -20,9 +20,14 @@ def _example_key(example: dict[str, Any]) -> str:
 
 
 def main() -> None:
+    from mcpguard.config import load_env
+
+    load_env()
     api_key = os.environ.get("LANGSMITH_API_KEY")
     if not api_key:
-        raise SystemExit("LANGSMITH_API_KEY is not set")
+        raise SystemExit(
+            "Error: LANGSMITH_API_KEY is not set. Add it to .env (see .env.example) or export it."
+        )
     client = Client()
     # Create dataset if missing.
     dataset = None

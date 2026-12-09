@@ -1,4 +1,4 @@
-.PHONY: install lint format type test seed eval
+.PHONY: install lint format type test seed eval eval-heuristics
 
 install:
 	uv sync --extra dev
@@ -19,4 +19,7 @@ seed:
 	uv run python -m mcpguard.eval.seed_dataset
 
 eval:
+	uv run python -m mcpguard.eval.run_experiments --llm
+
+eval-heuristics:
 	uv run python -m mcpguard.eval.run_experiments

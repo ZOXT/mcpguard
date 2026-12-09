@@ -7,20 +7,29 @@ on:
 jobs:
   lint-type-test:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.13"]
+    env:
+      UV_PYTHON: ${{ matrix.python-version }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Set up Python ${{ matrix.python-version }}
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: ${{ matrix.python-version }}
 
       - name: Install uv
         uses: astral-sh/setup-uv@v5
 
       - name: Install dependencies
         run: uv sync --extra dev
+
+      - name: Show interpreter
+        run: uv run python --version
 
       - name: Ruff lint
         run: uv run ruff check .
@@ -31,5 +40,5 @@ jobs:
       - name: Mypy
         run: uv run mypy src
 
-      - name: Pytest
-        run: uv run pytest
+      - name: Pytest (includes the 9-target e2e test)
+        run: uv run pytest -p no:logging -rA

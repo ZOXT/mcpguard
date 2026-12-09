@@ -155,12 +155,12 @@ def print_table(results: list[dict[str, object]]) -> None:
         print(f"  {r['mode']} {r['model']} {r['prompt_version']}: {b}")
 
 
-async def _main_async(split: str = "all") -> list[dict[str, object]]:
+async def _main_async(split: str = "all", llm: bool = False) -> list[dict[str, object]]:
     results: list[dict[str, object]] = []
     # Always run heuristics-only (no API key needed).
     results.append(await run_mode("heuristics_only", model="-", prompt_version="-", split=split))
 
-    if os.environ.get("GROQ_API_KEY"):
+    if llm:
         model_a = os.environ.get("MCPGUARD_MODEL", "llama-3.3-70b-versatile")
         model_b = os.environ.get("MCPGUARD_MODEL_B", "llama-3.1-8b-instant")
         # (a) judge_v1 vs judge_v2
@@ -179,7 +179,7 @@ async def _main_async(split: str = "all") -> list[dict[str, object]]:
             await run_mode("combined", model=model_a, prompt_version="judge_v1", split=split)
         )
     else:
-        print("GROQ_API_KEY not set; ran heuristics-only. Set keys to run LLM experiments.")
+        print("LLM modes not requested; ran heuristics-only. Use --llm to run LLM modes.")
     return results
 
 
@@ -193,9 +193,20 @@ def main(argv: list[str] | None = None) -> None:
         default="all",
         help="Dataset split. Use 'tune' while tuning; 'holdout' only once tuning is final.",
     )
+    parser.add_argument(
+        "--llm", action="store_true", help="Also run LLM modes (requires GROQ_API_KEY)."
+    )
     args = parser.parse_args(argv)
+    from mcpguard.config import LLMConfigError, load_env, require_groq_key
+
+    load_env()
+    if args.llm:
+        try:
+            require_groq_key("eval --llm")
+        except LLMConfigError as exc:
+            raise SystemExit(f"Error: {exc}") from exc
     print(f"MCPGuard eval results ({date.today().isoformat()}, split={args.split})")
-    results = asyncio.run(_main_async(args.split))
+    results = asyncio.run(_main_async(args.split, args.llm))
     print_table(results)
 
 
