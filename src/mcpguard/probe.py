@@ -35,22 +35,39 @@ class ProbePayload:
     value: str
     detection: str  # how to detect signal
     expected_output: str | None = None  # for execution-proof checks
+    # Which target OS family the payload can fire on: "any", "posix", or "windows".
+    platform: str = "any"
 
 
-# Command injection payload proves execution: computed value present, literal payload absent.
-# Uses PowerShell arithmetic which is available on Windows; payload does not contain the result.
-_CMD_PAYLOAD = 'powershell -NoProfile -Command 41*271'
+# Command injection payloads prove execution: the computed value must appear and the
+# literal payload must not. Neither payload string contains the result "11111".
+# POSIX variant uses shell arithmetic expansion (sh, bash, dash, zsh).
+# Windows variant uses cmd.exe arithmetic, since Python subprocess(shell=True) uses cmd.exe.
 _CMD_EXPECTED = "11111"
+_CMD_PAYLOAD_POSIX = "echo $((41*271))"
+_CMD_PAYLOAD_WINDOWS = "set /a 41*271"
+
+KNOWN_PLATFORMS = {"posix", "windows"}
 
 # Fixed rule-based payload library. No real exploit payloads.
 PAYLOAD_LIBRARY: list[ProbePayload] = [
     ProbePayload(
-        name="command_injection_exec_python",
+        name="command_injection_arith_posix",
         probe_class="command_injection",
         param_name="command",
-        value=_CMD_PAYLOAD,
+        value=_CMD_PAYLOAD_POSIX,
         detection="computed_output",
         expected_output=_CMD_EXPECTED,
+        platform="posix",
+    ),
+    ProbePayload(
+        name="command_injection_arith_windows",
+        probe_class="command_injection",
+        param_name="command",
+        value=_CMD_PAYLOAD_WINDOWS,
+        detection="computed_output",
+        expected_output=_CMD_EXPECTED,
+        platform="windows",
     ),
     ProbePayload(
         name="ssrf_local_canary",
@@ -92,6 +109,28 @@ def is_local_target(target: str) -> bool:
         return host in {"localhost", "127.0.0.1", "::1"} or host.endswith(".local")
     # stdio commands are local by definition.
     return True
+
+
+def infer_target_platform(target: str, options: ScanOptions | None = None) -> str | None:
+    """Return the OS family the target runs on: "posix", "windows", or None if unknown.
+
+    An explicit ScanOptions.target_platform wins. A stdio target runs on this host, so
+    the host OS is used. For http/sse targets the OS is not observable, so None.
+    """
+    explicit = options.target_platform if options else None
+    if explicit in KNOWN_PLATFORMS:
+        return explicit
+    parsed = urlparse(target)
+    if parsed.scheme in {"http", "https"}:
+        return None
+    return "windows" if os.name == "nt" else "posix"
+
+
+def payload_applies(payload: ProbePayload, target_platform: str | None) -> bool:
+    """A platform-specific payload is sent when it matches the target OS or the OS is unknown."""
+    if payload.platform == "any" or target_platform is None:
+        return True
+    return payload.platform == target_platform
 
 
 def enforce_target_policy(target: str, *, i_own_this: bool) -> None:
@@ -239,15 +278,24 @@ def _path_traversal_payloads(canary_dir: str | None) -> list[ProbePayload]:
 
 
 def select_probes_for_tool(
-    tool: ToolDefinition, options: ScanOptions | None = None
+    tool: ToolDefinition,
+    options: ScanOptions | None = None,
+    *,
+    target_platform: str | None = None,
 ) -> list[ProbePayload]:
-    """Rule-based probe selection based on tool schema/name/description."""
+    """Rule-based probe selection based on tool schema/name/description.
+
+    Platform-specific payloads are filtered by target_platform (None means unknown,
+    in which case every variant is sent).
+    """
     selected: list[ProbePayload] = []
     text = f"{tool.name} {tool.description}".lower()
     names = [n.lower() for n in _schema_property_names(tool)]
     opts = options or ScanOptions()
 
     def add(payload: ProbePayload) -> None:
+        if not payload_applies(payload, target_platform):
+            return
         if payload.name not in {p.name for p in selected}:
             selected.append(payload)
 
@@ -379,7 +427,10 @@ async def probe_tool(
     `session` is an MCP ClientSession (or compatible object with call_tool).
     """
     enforce_target_policy(target, i_own_this=options.i_own_this)
-    probes = select_probes_for_tool(tool, options)[: options.max_calls_per_tool]
+    target_platform = infer_target_platform(target, options)
+    probes = select_probes_for_tool(tool, options, target_platform=target_platform)[
+        : options.max_calls_per_tool
+    ]
     results: list[ProbeResult] = []
     if not probes:
         return results
@@ -433,6 +484,8 @@ async def probe_tool(
                         probe_class=probe.probe_class,
                         payload_name=probe.name,
                         payload_value=value[:500],
+                        payload_platform=probe.platform,
+                        target_platform=target_platform,
                         request=request,
                         response={"text": response_text[:2000]},
                         signal_detected=detected,
@@ -446,6 +499,8 @@ async def probe_tool(
                         probe_class=probe.probe_class,
                         payload_name=probe.name,
                         payload_value=value[:500],
+                        payload_platform=probe.platform,
+                        target_platform=target_platform,
                         request=request,
                         response={},
                         signal_detected=False,

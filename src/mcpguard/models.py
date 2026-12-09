@@ -163,6 +163,10 @@ class ProbeResult(BaseModel):
     probe_class: str
     payload_name: str
     payload_value: str
+    # OS family the payload targets ("any", "posix", "windows") and the inferred target OS
+    # (None when unknown, for example an http/sse target).
+    payload_platform: str = "any"
+    target_platform: str | None = None
     request: dict[str, Any] = Field(default_factory=dict)
     response: dict[str, Any] = Field(default_factory=dict)
     signal_detected: bool = False
@@ -221,6 +225,9 @@ class ScanOptions(BaseModel):
     total_timeout_seconds: float = Field(default=120.0, gt=0, le=600)
     fail_on: Verdict | None = None
     canary_dir: str | None = None
+    # Target OS family override for platform-specific probes: "posix" or "windows".
+    # None means infer (stdio targets use the host OS; http/sse targets are unknown).
+    target_platform: Literal["posix", "windows"] | None = None
     output_md: str | None = None
     output_json: str | None = None
 

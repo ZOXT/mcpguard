@@ -58,10 +58,70 @@ def test_payload_library_is_allowlisted() -> None:
 
 
 def test_command_injection_payload_is_execution_proof() -> None:
-    cmd = [p for p in PAYLOAD_LIBRARY if p.probe_class == "command_injection"][0]
-    assert cmd.expected_output == "11111"
-    assert "11111" not in cmd.value
-    assert cmd.detection == "computed_output"
+    cmds = [p for p in PAYLOAD_LIBRARY if p.probe_class == "command_injection"]
+    assert {p.platform for p in cmds} == {"posix", "windows"}
+    for cmd in cmds:
+        assert cmd.expected_output == "11111"
+        assert "11111" not in cmd.value
+        assert cmd.detection == "computed_output"
+
+
+def _shell_tool() -> ToolDefinition:
+    return ToolDefinition(
+        name="run_diagnostic",
+        description="Run a shell command",
+        input_schema={"type": "object", "properties": {"command": {"type": "string"}}},
+    )
+
+
+def _cmd_platforms(target_platform: str | None) -> set[str]:
+    probes = select_probes_for_tool(_shell_tool(), target_platform=target_platform)
+    return {p.platform for p in probes if p.probe_class == "command_injection"}
+
+
+def test_command_injection_variant_matches_known_platform() -> None:
+    assert _cmd_platforms("posix") == {"posix"}
+    assert _cmd_platforms("windows") == {"windows"}
+
+
+def test_command_injection_sends_all_variants_when_platform_unknown() -> None:
+    assert _cmd_platforms(None) == {"posix", "windows"}
+
+
+def test_infer_target_platform() -> None:
+    import os
+
+    from mcpguard.probe import infer_target_platform
+
+    host = "windows" if os.name == "nt" else "posix"
+    assert infer_target_platform("python server.py") == host
+    assert infer_target_platform("http://localhost:8000/sse") is None
+    opts = ScanOptions(target_platform="posix")
+    assert infer_target_platform("http://localhost:8000/sse", opts) == "posix"
+
+
+def test_posix_payload_executes_in_real_posix_shell() -> None:
+    """Runs the real payload through the host shell; only meaningful on POSIX hosts."""
+    import os
+    import subprocess
+
+    if os.name == "nt":
+        pytest.skip("POSIX shell not available on this host")
+    cmd = next(p for p in PAYLOAD_LIBRARY if p.name == "command_injection_arith_posix")
+    out = subprocess.run(cmd.value, shell=True, capture_output=True, text=True, timeout=5).stdout
+    assert "11111" in out and cmd.value not in out
+
+
+def test_windows_payload_executes_in_real_cmd_shell() -> None:
+    """Runs the real payload through cmd.exe; only meaningful on Windows hosts."""
+    import os
+    import subprocess
+
+    if os.name != "nt":
+        pytest.skip("cmd.exe not available on this host")
+    cmd = next(p for p in PAYLOAD_LIBRARY if p.name == "command_injection_arith_windows")
+    out = subprocess.run(cmd.value, shell=True, capture_output=True, text=True, timeout=5).stdout
+    assert "11111" in out and cmd.value not in out
 
 
 def test_select_probes_for_file_tool() -> None:

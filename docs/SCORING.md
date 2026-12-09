@@ -40,7 +40,8 @@ Multiple hidden-instruction heuristic matches on the same tool are grouped into 
 
 ## Probe signal rules
 
-- Command injection is confirmed only when a computed output is observed without the literal payload present (execution proof, not reflection).
+- Command injection is confirmed only when a computed output is observed without the literal payload present (execution proof, not reflection). There are two payload variants: POSIX `echo $((41*271))` and Windows cmd.exe `set /a 41*271`. Both must produce `11111`, and neither payload string contains `11111`. For stdio targets the host OS selects the variant. For http/sse targets the OS is unknown, so both variants are sent unless `--target-platform` is given. Each probe result records `payload_platform` and `target_platform`.
+- Known gap: a server that runs input through a different interpreter (for example PowerShell on Windows, or a non-shell `exec`) may not evaluate either payload. A clean result is not proof that no injection exists.
 - Path traversal is confirmed only when planted canary file content is returned.
 - SSRF is confirmed only when the local canary HTTP server receives a callback.
 - Echo/reflection of probe input is never treated as a confirmed exploit signal.

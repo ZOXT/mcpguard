@@ -34,14 +34,25 @@ def scan(
     fail_on: str | None = typer.Option(
         None, "--fail-on", help="Exit non-zero on this verdict or worse: review|block"
     ),
+    target_platform: str | None = typer.Option(
+        None,
+        "--target-platform",
+        help=(
+            "Target OS family for platform-specific probes: posix|windows. "
+            "Default: host OS for stdio targets, unknown (send all variants) for URLs."
+        ),
+    ),
 ) -> None:
     """Scan an MCP server and produce a risk report."""
     from mcpguard.graph import run_scan
 
+    if target_platform is not None and target_platform not in {"posix", "windows"}:
+        raise typer.BadParameter("--target-platform must be posix or windows")
     opts = ScanOptions(
         i_own_this=i_own_this,
         max_calls_per_tool=max_calls,
         canary_dir=canary_dir,
+        target_platform=target_platform,  # type: ignore[arg-type]
         output_md=output,
         output_json=json_out,
     )

@@ -151,3 +151,15 @@ Honest limits are more defensible than inflated claims. Alternative: claim high 
 1. Q: What are the main weaknesses? A: False positives in heuristics, no measured LLM results here, limited probe coverage, and no real-world dataset.
 2. Q: What would you improve first? A: Run LLM evals with keys, then reduce FPR by tightening risky-parameter heuristics.
 3. Q: How would you productionize it? A: Add auth/config for targets, richer protocol support, persistent audit logs, and CI policy gates.
+
+## Step 1, TODO 3: Cross-platform command injection probe
+
+### What changed
+The PowerShell-only payload was replaced by two variants: POSIX `echo $((41*271))` and Windows cmd.exe `set /a 41*271`. The detection rule is unchanged: `11111` must appear and the literal payload must not. The scanner infers the target OS (host OS for stdio, unknown for URLs, or `--target-platform`) and only sends matching variants, or both when unknown. Each probe result records `payload_platform` and `target_platform`. A Linux test image (`Dockerfile.test`) and `scripts/scan_targets.py` were added.
+
+### Why
+On Linux the old payload could never fire, so vulnerable_shell_server only blocked on Windows. Measured after the change: vulnerable_shell_server is BLOCK on both Windows 10 and Linux (Docker, Python 3.11) via the matching variant; benign_but_scary_server is ALLOW on both.
+
+### Interview questions
+1. Q: Why not just check whether the marker string comes back? A: Echo is not execution. Arithmetic forces the shell to compute a value that is not in the input.
+2. Q: What does this miss? A: Servers that pass input to PowerShell, a non-shell exec, or filter `$`. A clean probe is not proof of safety.
