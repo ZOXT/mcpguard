@@ -211,3 +211,15 @@ The old metrics did not move after detector changes because every affected DB ex
 ### Interview questions
 1. Q: Why did recall drop? A: The old eval counted any single finding. The scanner needs a high finding, two mediums, or a hidden-instruction signal. The eval now measures what the product does.
 2. Q: What does the eval not measure? A: Whole-server context, dynamic probes, output injection and drift. It classifies single tool definitions statically.
+
+## Step 1, TODO 6: README Limitations
+
+### What changed
+The Limitations section now states three things plainly: the eval dataset was written by an AI agent (moved there from a separate caveats section), so numbers describe this agent-written dataset only; path traversal detection needs a harness-planted canary, so it only works on servers you control, and without `--canary-dir` the class is inconclusive; clean dynamic probes are not proof of safety.
+
+### Why
+These are the three limits an interviewer is most likely to probe, and each one changes how the results should be read.
+
+### Interview questions
+1. Q: Can MCPGuard detect path traversal on a public server? A: Not by observation. It needs to read back a canary it planted. On a third-party server the class is reported as inconclusive.
+2. Q: If all probes are clean, is the tool safe? A: No. It means our fixed payloads did not trigger the risk in this scan.
