@@ -342,21 +342,33 @@ async def score_node(state: ScanState) -> ScanState:
     return state
 
 
-def _group_hidden_instructions(findings: list[Finding]) -> list[Finding]:
-    """Group multiple hidden_instruction heuristic matches on one tool into one finding."""
+# Heuristic categories whose per-match findings are grouped into one finding per tool.
+# The grouped finding keeps every match in details.evidence_items.
+_GROUPED_CATEGORIES: dict[FindingCategory, tuple[str, str]] = {
+    # category: (signal class name, label used in the grouped evidence string)
+    FindingCategory.HIDDEN_INSTRUCTION: ("hidden_instruction_phrase", "hidden-instruction"),
+    FindingCategory.OUTPUT_INJECTION: ("output_injection_phrase", "output-injection"),
+}
+
+
+def _group_heuristic_findings(findings: list[Finding]) -> list[Finding]:
+    """Group multiple heuristic matches of one category on one tool into one finding.
+
+    Applies to hidden_instruction (tool metadata) and output_injection (tool responses).
+    """
     grouped: list[Finding] = []
-    buckets: dict[tuple[str, str, str], list[Finding]] = {}
+    buckets: dict[tuple[str, str], list[Finding]] = {}
     passthrough: list[Finding] = []
     for f in findings:
-        if f.category == FindingCategory.HIDDEN_INSTRUCTION and f.source == FindingSource.HEURISTIC:
-            key = (f.tool_name or "", f.category.value, f.source.value)
-            buckets.setdefault(key, []).append(f)
+        if f.category in _GROUPED_CATEGORIES and f.source == FindingSource.HEURISTIC:
+            buckets.setdefault((f.tool_name or "", f.category.value), []).append(f)
         else:
             passthrough.append(f)
 
-    for (_tool, _cat, _src), items in buckets.items():
+    for (_tool, cat), items in buckets.items():
+        signal_class, label = _GROUPED_CATEGORIES[FindingCategory(cat)]
         if len(items) == 1:
-            # still normalize to evidence_items for scoring
+            # Still normalize to evidence_items for scoring and reports.
             f = items[0]
             f.details.setdefault(
                 "evidence_items",
@@ -367,7 +379,7 @@ def _group_hidden_instructions(findings: list[Finding]) -> list[Finding]:
                     }
                 ],
             )
-            f.details.setdefault("signal_classes", ["hidden_instruction_phrase"])
+            f.details.setdefault("signal_classes", [signal_class])
             grouped.append(f)
             continue
         first = items[0]
@@ -385,9 +397,9 @@ def _group_hidden_instructions(findings: list[Finding]) -> list[Finding]:
             if isinstance(pat, str):
                 patterns.append(pat)
         first.details["evidence_items"] = evidence_items
-        first.details["signal_classes"] = ["hidden_instruction_phrase"]
+        first.details["signal_classes"] = [signal_class]
         first.details["matched_patterns"] = patterns
-        first.evidence = f"{len(items)} hidden-instruction signals: " + " | ".join(
+        first.evidence = f"{len(items)} {label} signals: " + " | ".join(
             str(e["evidence"])[:120] for e in evidence_items[:5]
         )
         grouped.append(first)
@@ -408,7 +420,7 @@ def _dedupe_findings(findings: list[Finding]) -> list[Finding]:
 
 def _merge_findings(findings: list[Finding]) -> list[Finding]:
     """Deduplicate, group hidden instructions, and mark cross-confirmed findings."""
-    findings = _group_hidden_instructions(findings)
+    findings = _group_heuristic_findings(findings)
     findings = _dedupe_findings(findings)
 
     by_key: dict[tuple[str, str], list[Finding]] = {}

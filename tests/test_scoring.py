@@ -45,3 +45,21 @@ def test_score_review_on_two_confirmed_mediums() -> None:
 def test_low_confidence_does_not_block() -> None:
     score = score_findings([_finding(Severity.CRITICAL, 0.2)])
     assert score.verdict.value == "allow"
+
+
+def test_single_confirmed_output_injection_gives_review() -> None:
+    f = _finding(Severity.MEDIUM, 0.75, FindingCategory.OUTPUT_INJECTION)
+    score = score_findings([f])
+    assert score.verdict.value == "review"
+    assert any("output injection" in n for n in score.scoring_notes)
+
+
+def test_output_injection_never_blocks_by_itself() -> None:
+    # Even if some layer labeled it critical, output injection alone must not BLOCK.
+    f = _finding(Severity.CRITICAL, 0.95, FindingCategory.OUTPUT_INJECTION)
+    assert score_findings([f]).verdict.value == "review"
+
+
+def test_low_confidence_output_injection_does_not_review() -> None:
+    f = _finding(Severity.MEDIUM, 0.5, FindingCategory.OUTPUT_INJECTION)
+    assert score_findings([f]).verdict.value == "allow"

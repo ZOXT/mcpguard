@@ -175,3 +175,15 @@ safe_fs_server was REVIEW only because of static schema smells. Measured: it is 
 ### Interview questions
 1. Q: Does a clean probe prove the tool is safe? A: No. It shows our fixed payloads did not trigger the risk in this scan. That is why errors, truncation, or an unknown OS block the downgrade.
 2. Q: Why not just relax the detector? A: The detector would then miss real unconstrained parameters on servers we cannot probe.
+
+## Step 1, TODO 4: Group output injection findings, REVIEW rule
+
+### What changed
+Output-injection matches are now grouped into one finding per tool, with every matched pattern and the probe that produced the response in `details.evidence_items` (same mechanism as hidden_instruction). New scoring rule: a confirmed output_injection finding gives REVIEW; it never gives BLOCK by itself.
+
+### Why
+One malicious response matched 5 regex patterns and became 5 medium findings, and REVIEW came only from "2+ confirmed mediums". That is double counting. Measured on injecting_output_server (Windows and Linux): 5 findings before, 1 finding with 5 evidence items after, verdict REVIEW both times, now from the explicit rule.
+
+### Interview questions
+1. Q: Why not BLOCK on output injection? A: It is a heuristic match on text, and a tool may be relaying third-party content (a ticket, a web page) rather than attacking. REVIEW asks a human to look.
+2. Q: How do you avoid flagging your own probe text? A: Our payload is stripped from the response before matching, and matches that overlap the payload are skipped.

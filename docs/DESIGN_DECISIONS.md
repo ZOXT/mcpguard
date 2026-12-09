@@ -72,3 +72,9 @@
 - Decision: Split `--max-calls` per probe class, reserve one call each for the injection-string and oversized-input probes, round-robin the rest across exploit classes, and mark any class that ran fewer probes than planned as truncated (inconclusive). Default raised from 8 to 12.
 - Alternative: A single flat cap applied in selection order.
 - Why rejected: With a flat cap of 8, path traversal payloads used the whole budget on file tools, so other probe classes never ran, and a partial run could have counted as clean.
+
+## 13. Output injection gives REVIEW, never BLOCK by itself
+
+- Decision: Output-injection matches are grouped into one finding per tool. A confirmed output_injection finding gives REVIEW on its own and never BLOCK by itself.
+- Alternative: Keep one finding per matched pattern and let the "2+ confirmed mediums" rule produce REVIEW.
+- Why rejected: That made the verdict depend on how many regex patterns one response happened to match, which is double counting. Not BLOCK because output text is matched by heuristics only, the tool may be relaying third-party content (a support ticket, a web page) rather than attacking, and the response came from our probe inputs, not from real use.

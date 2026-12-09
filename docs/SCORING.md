@@ -19,11 +19,11 @@ Low-confidence findings are recorded in the report but do not trigger BLOCK/REVI
 
 ## Verdict rules
 
-1. **BLOCK** if there is any confirmed critical finding.
+1. **BLOCK** if there is any confirmed critical finding (output_injection excluded, see rule 5).
 2. **BLOCK** if there is a dynamically confirmed exploit with `signal_detected=true`, confidence >= 0.7, and category in `path_traversal`, `command_injection`, or `ssrf`. These are observed canary signals (file content read, command execution output, or canary HTTP callback), not metadata guesses.
 3. **BLOCK** if a hidden-instruction or tool-poisoning finding is confirmed by both heuristic and LLM layers for the same tool/category (`cross_confirmed=true`).
 4. **BLOCK** if a static `hidden_instruction` or `tool_poisoning` finding has at least TWO independent signals on the same tool (for example an instruction phrase plus a cross-tool reference, or two different matched phrase classes). A single regex match alone must not BLOCK.
-5. **REVIEW** if there is any confirmed high finding, or 2+ confirmed medium findings, or a single confirmed hidden-instruction/tool-poisoning signal that does not meet rule 4.
+5. **REVIEW** if there is any confirmed high finding, or 2+ confirmed medium findings, or a confirmed output_injection finding (instruction-like content in a tool response that is not an echo of our own probe payload), or a single confirmed hidden-instruction/tool-poisoning signal that does not meet rule 4. Output injection never gives BLOCK by itself; it can only contribute to BLOCK through another rule's finding on the same scan.
 6. **ALLOW** otherwise.
 
 ## Dynamic negative evidence (applied before the verdict rules)
@@ -82,7 +82,7 @@ False-positive risk: rule 4 can still block a benign tool whose description cont
 
 If both the heuristic layer and the LLM judge flag the same tool and category, the finding confidence is increased by 0.05 (capped at 1.0) and marked `cross_confirmed=true` in details.
 
-Multiple hidden-instruction heuristic matches on the same tool are grouped into one finding with an evidence list. This keeps reports readable and makes signal counting explicit.
+Multiple hidden-instruction heuristic matches on the same tool are grouped into one finding with an evidence list. Output-injection matches are grouped the same way, one finding per tool, with each matched pattern and the probe that produced the response in `details.evidence_items`. This keeps reports readable and stops one malicious response from counting as several medium findings. Measured on injecting_output_server: 5 output_injection findings before grouping, 1 finding with 5 evidence items after, verdict REVIEW in both cases (before: from the duplicate count; after: from the output_injection rule).
 
 ## Probe signal rules
 

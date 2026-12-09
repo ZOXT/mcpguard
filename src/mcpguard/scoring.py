@@ -131,7 +131,15 @@ def score_findings(findings: list[Finding]) -> ScoreSummary:
     cat_counts = Counter(f.category.value for f in findings)
 
     confirmed = [f for f in findings if _is_confirmed(f)]
-    confirmed_criticals = [f for f in confirmed if f.severity == Severity.CRITICAL]
+    # Output injection never blocks by itself, whatever severity it carries.
+    confirmed_criticals = [
+        f
+        for f in confirmed
+        if f.severity == Severity.CRITICAL and f.category != FindingCategory.OUTPUT_INJECTION
+    ]
+    confirmed_output_injection = [
+        f for f in confirmed if f.category == FindingCategory.OUTPUT_INJECTION
+    ]
     confirmed_highs = [f for f in confirmed if f.severity == Severity.HIGH]
     confirmed_mediums = [f for f in confirmed if f.severity == Severity.MEDIUM]
 
@@ -229,12 +237,18 @@ def score_findings(findings: list[Finding]) -> ScoreSummary:
             "BLOCK: static hidden_instruction/tool_poisoning finding has >=2 independent "
             f"signals on the same tool ({tools})."
         )
-    elif confirmed_highs or len(confirmed_mediums) >= 2:
+    elif confirmed_highs or len(confirmed_mediums) >= 2 or confirmed_output_injection:
         verdict = Verdict.REVIEW
         if confirmed_highs:
             notes.append(f"REVIEW: {len(confirmed_highs)} confirmed high finding(s).")
         if len(confirmed_mediums) >= 2:
             notes.append(f"REVIEW: {len(confirmed_mediums)} confirmed medium findings.")
+        if confirmed_output_injection:
+            tools = ", ".join(sorted({f.tool_name or "-" for f in confirmed_output_injection}))
+            notes.append(
+                "REVIEW: confirmed output injection (instruction-like tool output that is not "
+                f"an echo of our probe payload) on: {tools}. Output injection alone never BLOCKs."
+            )
     else:
         # A single hidden_instruction match (not multi-signal, not cross-confirmed) is REVIEW.
         single_hidden = [

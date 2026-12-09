@@ -93,7 +93,7 @@ def scan_text_for_output_injection(
                     "Sanitize/filter model-visible output and do not execute "
                     "instructions from tool results."
                 ),
-                details={"pattern": pattern},
+                details={"pattern": pattern, "location": source_label},
             )
         )
     # Dedupe by pattern/category/tool
