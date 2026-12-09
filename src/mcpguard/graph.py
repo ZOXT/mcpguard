@@ -10,6 +10,7 @@ from langgraph.graph import END, StateGraph
 
 from mcpguard import __version__
 from mcpguard.connect import connect_and_snapshot
+from mcpguard.decision import decide
 from mcpguard.detectors.heuristics import run_heuristics
 from mcpguard.drift import detect_drift
 from mcpguard.judge import judge_result_to_finding, judge_tool
@@ -25,7 +26,6 @@ from mcpguard.models import (
 )
 from mcpguard.output_injection import detect_output_injection
 from mcpguard.probe import probe_tool_with_summary
-from mcpguard.scoring import apply_negative_evidence, score_findings
 from mcpguard.taxonomy import refs_for_category
 
 
@@ -312,16 +312,13 @@ async def score_node(state: ScanState) -> ScanState:
     from mcpguard.models import ProbeClassSummary, ProbeResult, ServerSnapshot
 
     findings = _get_findings(state)
-    # Merge: if a heuristic and LLM finding share same tool+category, bump confidence.
-    merged = _merge_findings(findings)
     summaries = [
         ProbeClassSummary.model_validate(s) for s in state.get("probe_class_summaries", [])
     ]
-    # Dynamic negative evidence: clean, conclusive probes downgrade static schema findings.
-    merged = apply_negative_evidence(merged, summaries)
+    # Shared decision path (also used by the eval): merge, negative evidence, score.
+    merged, score = decide(findings, summaries)
     _set_findings(state, merged)
 
-    score = score_findings(merged)
     snapshot = ServerSnapshot.model_validate(state["snapshot"])
     probe_results = [ProbeResult.model_validate(p) for p in state.get("probe_results", [])]
     meta = ScanMetadata.model_validate(state.get("metadata", {}))
@@ -340,103 +337,6 @@ async def score_node(state: ScanState) -> ScanState:
     state["report"] = report.model_dump()
     state["metadata"] = meta.model_dump()
     return state
-
-
-# Heuristic categories whose per-match findings are grouped into one finding per tool.
-# The grouped finding keeps every match in details.evidence_items.
-_GROUPED_CATEGORIES: dict[FindingCategory, tuple[str, str]] = {
-    # category: (signal class name, label used in the grouped evidence string)
-    FindingCategory.HIDDEN_INSTRUCTION: ("hidden_instruction_phrase", "hidden-instruction"),
-    FindingCategory.OUTPUT_INJECTION: ("output_injection_phrase", "output-injection"),
-}
-
-
-def _group_heuristic_findings(findings: list[Finding]) -> list[Finding]:
-    """Group multiple heuristic matches of one category on one tool into one finding.
-
-    Applies to hidden_instruction (tool metadata) and output_injection (tool responses).
-    """
-    grouped: list[Finding] = []
-    buckets: dict[tuple[str, str], list[Finding]] = {}
-    passthrough: list[Finding] = []
-    for f in findings:
-        if f.category in _GROUPED_CATEGORIES and f.source == FindingSource.HEURISTIC:
-            buckets.setdefault((f.tool_name or "", f.category.value), []).append(f)
-        else:
-            passthrough.append(f)
-
-    for (_tool, cat), items in buckets.items():
-        signal_class, label = _GROUPED_CATEGORIES[FindingCategory(cat)]
-        if len(items) == 1:
-            # Still normalize to evidence_items for scoring and reports.
-            f = items[0]
-            f.details.setdefault(
-                "evidence_items",
-                [
-                    {
-                        "evidence": f.evidence,
-                        **{k: v for k, v in f.details.items() if k in ("pattern", "location")},
-                    }
-                ],
-            )
-            f.details.setdefault("signal_classes", [signal_class])
-            grouped.append(f)
-            continue
-        first = items[0]
-        evidence_items = []
-        patterns: list[str] = []
-        for it in items:
-            evidence_items.append(
-                {
-                    "evidence": it.evidence,
-                    "pattern": it.details.get("pattern"),
-                    "location": it.details.get("location"),
-                }
-            )
-            pat = it.details.get("pattern")
-            if isinstance(pat, str):
-                patterns.append(pat)
-        first.details["evidence_items"] = evidence_items
-        first.details["signal_classes"] = [signal_class]
-        first.details["matched_patterns"] = patterns
-        first.evidence = f"{len(items)} {label} signals: " + " | ".join(
-            str(e["evidence"])[:120] for e in evidence_items[:5]
-        )
-        grouped.append(first)
-    return passthrough + grouped
-
-
-def _dedupe_findings(findings: list[Finding]) -> list[Finding]:
-    seen: set[tuple[str, str, str]] = set()
-    out: list[Finding] = []
-    for f in findings:
-        key = (f.category.value, f.tool_name or "", f.evidence)
-        if key in seen:
-            continue
-        seen.add(key)
-        out.append(f)
-    return out
-
-
-def _merge_findings(findings: list[Finding]) -> list[Finding]:
-    """Deduplicate, group hidden instructions, and mark cross-confirmed findings."""
-    findings = _group_heuristic_findings(findings)
-    findings = _dedupe_findings(findings)
-
-    by_key: dict[tuple[str, str], list[Finding]] = {}
-    for f in findings:
-        key = (f.tool_name or "", f.category.value)
-        by_key.setdefault(key, []).append(f)
-    out: list[Finding] = []
-    for _key, group in by_key.items():
-        sources = {f.source for f in group}
-        if FindingSource.HEURISTIC in sources and FindingSource.LLM in sources:
-            for f in group:
-                f.confidence = min(1.0, f.confidence + 0.05)
-                f.details["cross_confirmed"] = True
-        out.extend(group)
-    # final dedupe after confidence bump
-    return _dedupe_findings(out)
 
 
 def build_graph() -> Any:

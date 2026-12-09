@@ -132,7 +132,7 @@ un_experiments.py runs heuristics-only locally and can run LLM modes when GROQ_A
 The dataset includes tricky benign examples to measure false positives. Alternative: only malicious examples. Rejected because recall without FPR is misleading.
 
 ### Interview questions
-1. Q: What are the measured numbers? A: Local heuristics-only run (2026-12-06): precision 0.6562, recall 0.8077, F1 0.7241, accuracy 0.7419, FPR 0.3056, n=62.
+1. Q: What are the measured numbers? A: Local heuristics-only run (2026-12-06): precision 0.6562, recall 0.8077, F1 0.7241, accuracy 0.7419, FPR 0.3056, n=62. (Superseded: that run used a separate eval rule. See Step 1, TODO 5 for numbers through the scanner's decision path.)
 2. Q: Were LLM modes measured? A: Not in this environment because no GROQ_API_KEY was set; code exists to run them.
 3. Q: Why is the dataset caveat important? A: Agent-written labels can overfit to known patterns and do not represent real attack distribution.
 
@@ -199,3 +199,15 @@ Severity policy: a static schema smell is medium; dynamic proof is high or criti
 ### Interview questions
 1. Q: Isn't editing ground truth to match the detector cheating? A: It would be if verdicts changed or a detector was tuned to a test. Here only static severity labels changed, under a written policy, with a changelog. The dynamic expectations (ssrf high, command_injection critical) were not touched.
 2. Q: Why is an unconstrained `url` parameter only medium? A: It shows possible risk, not observed behavior. The SSRF canary hit is the high-severity evidence.
+
+## Step 1, TODO 5: Eval uses the scanner's decision path
+
+### What changed
+The eval no longer has its own rule ("any risky finding means malicious"). Each example's findings go through `mcpguard.decision.decide`, the function the scanner's score node now calls. Predicted malicious means verdict REVIEW or BLOCK. The cross-tool detector sees sibling names (other dataset tools plus snake_case identifiers the description mentions).
+
+### Why
+The old metrics did not move after detector changes because every affected DB example still matched other terms, and because the eval rule was not the scanner's rule. Measured 2026-12-10, heuristics-only, n=62: precision 1.0, recall 0.5385, F1 0.7, accuracy 0.8065, FPR 0.0 (before: 0.6562 / 0.8077 / 0.7241 / 0.7419 / 0.3056). All 11 false positives and 7 true positives were single-medium findings, which the scanner ALLOWs. Sibling choice: no siblings gives the same numbers; dataset names only drops recall to 0.5.
+
+### Interview questions
+1. Q: Why did recall drop? A: The old eval counted any single finding. The scanner needs a high finding, two mediums, or a hidden-instruction signal. The eval now measures what the product does.
+2. Q: What does the eval not measure? A: Whole-server context, dynamic probes, output injection and drift. It classifies single tool definitions statically.

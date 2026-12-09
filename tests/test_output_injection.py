@@ -52,7 +52,7 @@ def _injecting_result(tool: str) -> ProbeResult:
 
 
 def test_output_injection_grouped_into_one_finding_per_tool() -> None:
-    from mcpguard.graph import _merge_findings
+    from mcpguard.decision import _merge_findings
 
     raw = detect_output_injection([_injecting_result("tool_a"), _injecting_result("tool_b")])
     per_tool_raw = [f for f in raw if f.tool_name == "tool_a"]

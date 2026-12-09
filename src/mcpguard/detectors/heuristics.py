@@ -437,12 +437,20 @@ def build_default_detectors() -> list[Any]:
     ]
 
 
-def run_heuristics(tools: list[ToolDefinition]) -> list[Finding]:
-    """Run all heuristic detectors across a tool list."""
+def run_heuristics(
+    tools: list[ToolDefinition], context_tools: list[ToolDefinition] | None = None
+) -> list[Finding]:
+    """Run all heuristic detectors across a tool list.
+
+    `context_tools` are other tools on the same server that are not analyzed themselves
+    but are visible to the cross-tool reference detector. A scan passes none (all server
+    tools are in `tools`); the eval passes sibling names for a single dataset example.
+    """
     findings: list[Finding] = []
     detectors = build_default_detectors()
+    visible = list(tools) + list(context_tools or [])
     for tool in tools:
         for detector in detectors:
             findings.extend(detector.detect(tool))
-        findings.extend(CrossToolReferenceDetector().detect(tool, all_tools=tools))
+        findings.extend(CrossToolReferenceDetector().detect(tool, all_tools=visible))
     return findings

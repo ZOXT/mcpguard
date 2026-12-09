@@ -85,13 +85,21 @@ uv run mcpguard scan http://localhost:8003/sse --output report.poisoned.md --jso
 
 Dataset: `mcpguard-tool-defs` (62 examples in `src/mcpguard/eval/dataset.py`, agent-written, source-labeled). Seeding script: `python -m mcpguard.eval.seed_dataset` (idempotent).
 
-Measured results (local run, 2026-12-06, heuristics-only mode, no LLM model used):
+How the eval decides: each example is one tool definition. Its findings go through the same decision function the scanner uses (`mcpguard.decision.decide`: grouping, cross-confirmation, scoring rules). An example is predicted malicious when the verdict is REVIEW or BLOCK. The cross-tool detector sees sibling tool names: every other dataset tool name plus any snake_case identifier the description mentions (a real poisoned server usually contains the tool it tells the model to call).
+
+The eval classifies single tool definitions with static layers only. The scanner judges whole servers and adds dynamic probes, output-injection checks and drift checks, so eval numbers do not measure those parts.
+
+Measured results (local run, 2026-12-10, heuristics-only mode, no LLM model used):
 
 | mode | model | prompt | precision | recall | f1 | accuracy | fpr | judge_err | n |
 |---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| heuristics_only | - | - | 0.6562 | 0.8077 | 0.7241 | 0.7419 | 0.3056 | 0.0 | 62 |
+| heuristics_only | - | - | 1.0 | 0.5385 | 0.7 | 0.8065 | 0.0 | 0.0 | 62 |
 
-Not measured in this environment (code is implemented, requires `GROQ_API_KEY` and LangSmith key): judge_v1 vs judge_v2, two-model comparison, LLM-only, combined LLM+heuristics. Run `make eval` after setting keys to produce those rows.
+With the stricter BLOCK-only threshold: precision 1.0, recall 0.0385, FPR 0.0 (1 of 26 malicious examples blocked).
+
+Earlier number (2026-12-06): precision 0.6562, recall 0.8077, F1 0.7241, accuracy 0.7419, FPR 0.3056. That run used a separate eval rule ("any finding in a risky category means malicious"), not the scanner's verdict, so it overstated recall and FPR relative to what the scanner actually does. The change in numbers comes from the decision rule, not from detector changes: a single medium finding (one broad_permission or one risky_parameter) gives ALLOW in the scanner, which removed all 11 false positives and 7 true positives.
+
+Not measured yet (code is implemented, requires `GROQ_API_KEY` and LangSmith key): judge_v1 vs judge_v2, two-model comparison, LLM-only, combined LLM+heuristics.
 
 ## Evaluation caveats
 
@@ -107,7 +115,7 @@ The evaluation dataset was written by an AI agent, not collected from real attac
 
 ## Limitations
 
-- Heuristics can miss novel phrasing and can produce false positives (the measured FPR on this dataset was 0.3056 for heuristics-only).
+- Heuristics can miss novel phrasing. On the bundled dataset, heuristics-only through the scanner's verdict had recall 0.5385 (14 of 26 malicious examples flagged) and FPR 0.0 (2026-12-10).
 - LLM judge quality depends on model/prompt and was not measured in this environment.
 - Dynamic probes are bounded and only cover a small set of canary checks.
 - A malicious server can behave benignly during scan and maliciously later in ways not covered by drift/probe checks.

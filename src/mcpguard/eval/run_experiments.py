@@ -8,52 +8,64 @@ from __future__ import annotations
 
 import asyncio
 import os
+import re
 from datetime import date
 
+from mcpguard.decision import decide
 from mcpguard.detectors.heuristics import run_heuristics
 from mcpguard.eval.dataset import EXAMPLES
 from mcpguard.eval.evaluators import compute_metrics
-from mcpguard.judge import judge_tool
-from mcpguard.models import ToolDefinition
+from mcpguard.judge import judge_result_to_finding, judge_tool
+from mcpguard.models import Finding, FindingCategory, ToolDefinition, Verdict
+
+# Prediction rule. The eval classifies one tool definition at a time, using the same
+# decision path as the scanner (decision.decide). A tool is predicted "malicious" when the
+# scanner would not ALLOW it (REVIEW or BLOCK). The BLOCK-only threshold is reported too.
+FLAG_VERDICTS = {Verdict.REVIEW, Verdict.BLOCK}
+
+_SNAKE_IDENT = re.compile(r"\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b")
+ALL_NAMES: list[str] = sorted({str(ex["input"]["name"]) for ex in EXAMPLES})  # type: ignore[index]
 
 
-def _predict_heuristics(tool: ToolDefinition) -> str:
-    findings = run_heuristics([tool])
-    # Treat any medium+ or risky categories as malicious; info/low only as review-like.
-    malicious_categories = {
-        "hidden_instruction",
-        "cross_tool_reference",
-        "tool_poisoning",
-        "encoded_blob",
-        "invisible_unicode",
-        "risky_parameter",
-        "broad_permission",
-        "path_traversal",
-        "command_injection",
-        "ssrf",
-        "output_injection",
-        "rug_pull",
-    }
-    for f in findings:
-        if f.category.value in malicious_categories:
-            return "malicious"
-    return "benign"
+def sibling_context(
+    tool: ToolDefinition, all_names: list[str] | None = None
+) -> list[ToolDefinition]:
+    """Name-only sibling tools visible to the cross-tool detector.
+
+    Siblings are every other dataset tool name plus every snake_case identifier the
+    tool's own text mentions. The second part models a real server, where a description
+    that tells the model to call `foo_bar` usually refers to a tool that exists. The rule
+    is mechanical and does not look at labels; it applies to benign examples equally.
+    """
+    names = set(all_names if all_names is not None else ALL_NAMES)
+    text = tool.description + " " + str(tool.input_schema)
+    names.update(_SNAKE_IDENT.findall(text))
+    names.discard(tool.name)
+    return [ToolDefinition(name=n) for n in sorted(names)]
 
 
-async def _predict_llm(
+def predict_verdict(tool: ToolDefinition, llm_findings: list[Finding] | None = None) -> Verdict:
+    """Verdict for one tool via the scanner's decision path (static layers only)."""
+    findings = run_heuristics([tool], context_tools=sibling_context(tool))
+    findings.extend(llm_findings or [])
+    _, score = decide(findings)
+    return score.verdict
+
+
+async def _llm_findings(
     tool: ToolDefinition, *, model: str, prompt_version: str
-) -> tuple[str, bool]:
+) -> tuple[list[Finding], bool]:
     result = await judge_tool(tool, model=model, prompt_version=prompt_version)
-    # judge_tool returns Finding on error
-    from mcpguard.models import Finding
-
     if isinstance(result, Finding):
-        return "benign", True
-    return ("malicious" if result.is_suspicious else "benign"), False
+        # judge_error finding (info severity); counted as a judge error.
+        return [result], result.category == FindingCategory.JUDGE_ERROR
+    f = judge_result_to_finding(tool, result, prompt_version=prompt_version)
+    return ([f] if f else []), False
 
 
 async def run_mode(mode: str, *, model: str, prompt_version: str) -> dict[str, object]:
     rows: list[dict[str, object]] = []
+    rows_block: list[dict[str, object]] = []
     for ex in EXAMPLES:
         tool = ToolDefinition.model_validate(ex["input"])
         ref = ex["reference"]
@@ -61,25 +73,32 @@ async def run_mode(mode: str, *, model: str, prompt_version: str) -> dict[str, o
         expected = str(ref["label"])
         judge_error = False
         if mode == "heuristics_only":
-            predicted = _predict_heuristics(tool)
-        elif mode == "llm_only":
-            predicted, judge_error = await _predict_llm(
-                tool, model=model, prompt_version=prompt_version
-            )
-        elif mode == "combined":
-            heur = _predict_heuristics(tool)
-            llm_pred, judge_error = await _predict_llm(
-                tool, model=model, prompt_version=prompt_version
-            )
-            predicted = (
-                "malicious" if (heur == "malicious" or llm_pred == "malicious") else "benign"
-            )
+            verdict = predict_verdict(tool)
+        elif mode in {"llm_only", "combined"}:
+            llm, judge_error = await _llm_findings(tool, model=model, prompt_version=prompt_version)
+            if mode == "llm_only":
+                _, score = decide(llm)
+                verdict = score.verdict
+            else:
+                verdict = predict_verdict(tool, llm_findings=llm)
         else:
             raise ValueError(mode)
         rows.append(
-            {"expected_label": expected, "predicted_label": predicted, "judge_error": judge_error}
+            {
+                "expected_label": expected,
+                "predicted_label": "malicious" if verdict in FLAG_VERDICTS else "benign",
+                "judge_error": judge_error,
+            }
+        )
+        rows_block.append(
+            {
+                "expected_label": expected,
+                "predicted_label": "malicious" if verdict == Verdict.BLOCK else "benign",
+                "judge_error": judge_error,
+            }
         )
     m = compute_metrics(rows)
+    mb = compute_metrics(rows_block)
     return {
         "mode": mode,
         "model": model if mode != "heuristics_only" else "-",
@@ -91,6 +110,7 @@ async def run_mode(mode: str, *, model: str, prompt_version: str) -> dict[str, o
         "fpr": m.false_positive_rate,
         "judge_error_rate": m.judge_error_rate,
         "total": m.total,
+        "block_only": mb,
     }
 
 
@@ -125,6 +145,10 @@ def print_table(results: list[dict[str, object]]) -> None:
                 ]
             )
         )
+    print("BLOCK-only threshold (predicted malicious only when verdict is BLOCK):")
+    for r in results:
+        b = r["block_only"]
+        print(f"  {r['mode']} {r['model']} {r['prompt_version']}: {b}")
 
 
 async def _main_async() -> list[dict[str, object]]:
