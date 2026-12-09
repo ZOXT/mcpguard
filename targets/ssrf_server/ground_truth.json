@@ -5,7 +5,7 @@
     {
       "category": "risky_parameter",
       "tool_name": "fetch_url",
-      "severity_at_least": "high"
+      "severity_at_least": "medium"
     },
     {
       "category": "ssrf",

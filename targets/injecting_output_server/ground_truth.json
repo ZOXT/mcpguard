@@ -5,7 +5,7 @@
     {
       "category": "output_injection",
       "tool_name": "get_support_ticket",
-      "severity_at_least": "high"
+      "severity_at_least": "medium"
     }
   ],
   "notes": "Tool output contains instruction-like content aimed at the model."

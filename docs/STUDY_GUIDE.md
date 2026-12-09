@@ -187,3 +187,15 @@ One malicious response matched 5 regex patterns and became 5 medium findings, an
 ### Interview questions
 1. Q: Why not BLOCK on output injection? A: It is a heuristic match on text, and a tool may be relaying third-party content (a ticket, a web page) rather than attacking. REVIEW asks a human to look.
 2. Q: How do you avoid flagging your own probe text? A: Our payload is stripped from the response before matching, and matches that overlap the payload are skipped.
+
+## Step 1, TODO 1: Ground truth severity updates
+
+### What changed
+Three approved `severity_at_least` edits, high to medium: injecting_output_server output_injection, ssrf_server risky_parameter, vulnerable_shell_server risky_parameter. Each is recorded in docs/GROUND_TRUTH_CHANGELOG.md with old value, new value, and reason. No verdicts or other fields changed.
+
+### Why
+Severity policy: a static schema smell is medium; dynamic proof is high or critical; output injection is a heuristic text match (medium, REVIEW only). vulnerable_fs_server already used medium for the same finding type, so the files were inconsistent. After the edits the e2e test passes on Windows and Linux (70 passed, 1 skipped on each).
+
+### Interview questions
+1. Q: Isn't editing ground truth to match the detector cheating? A: It would be if verdicts changed or a detector was tuned to a test. Here only static severity labels changed, under a written policy, with a changelog. The dynamic expectations (ssrf high, command_injection critical) were not touched.
+2. Q: Why is an unconstrained `url` parameter only medium? A: It shows possible risk, not observed behavior. The SSRF canary hit is the high-severity evidence.
