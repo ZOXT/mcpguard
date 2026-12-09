@@ -59,3 +59,16 @@
 - Decision: Block only when hidden-instruction/tool-poisoning evidence has two independent static signals on the same tool (for example instruction phrase plus cross-tool reference, or multiple phrase classes), when heuristic and LLM layers cross-confirm, or when a dynamic exploit is confirmed. A single regex phrase match becomes REVIEW.
 - Alternative: Block on any single hidden-instruction regex match.
 - Why rejected: Single matches can be false positives in legitimate docs. The tradeoff is that a subtle one-phrase poisoning may be only REVIEW in heuristics-only mode; cross-confirmation and LLM mode reduce this gap.
+
+## 11. Dynamic negative evidence can downgrade static schema findings
+
+- Decision: If the probes that test a tool's risky parameter or broad capability all ran, could have fired, completed without error, and saw no signal, the matching static findings drop to LOW. Inconclusive probes (errors, timeouts, truncation, wrong or unknown OS, no planted canary) block the downgrade. A dynamic positive always wins.
+- Alternative: Loosen the static detectors so a constrained-looking file tool is not flagged.
+- Why rejected: The static detectors would then miss real unconstrained parameters on servers we cannot probe. Keeping the detector strict and using observed behavior as evidence keeps both signals visible in the report.
+- Limitation: Clean probes are not proof of safety. They only show that our fixed payloads did not trigger the risk during this scan.
+
+## 12. Per-class probe budget
+
+- Decision: Split `--max-calls` per probe class, reserve one call each for the injection-string and oversized-input probes, round-robin the rest across exploit classes, and mark any class that ran fewer probes than planned as truncated (inconclusive). Default raised from 8 to 12.
+- Alternative: A single flat cap applied in selection order.
+- Why rejected: With a flat cap of 8, path traversal payloads used the whole budget on file tools, so other probe classes never ran, and a partial run could have counted as clean.

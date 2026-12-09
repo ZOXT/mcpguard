@@ -101,7 +101,7 @@ The evaluation dataset was written by an AI agent, not collected from real attac
 
 - No real exploit payloads. Only harmless canary-based checks.
 - Refuses non-local targets unless `--i-own-this` is passed.
-- Bounded calls per tool (`--max-calls`, default 8), per-call timeout (default 5s), total scan timeout.
+- Bounded calls per tool (`--max-calls`, default 12, split per probe class; see docs/SCORING.md), per-call timeout (default 5s), total scan timeout.
 - Payloads come from a fixed allowlisted library and are validated before execution.
 - Never deletes, writes outside the sandbox, or exfiltrates anything.
 

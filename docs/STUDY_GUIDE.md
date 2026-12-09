@@ -163,3 +163,15 @@ On Linux the old payload could never fire, so vulnerable_shell_server only block
 ### Interview questions
 1. Q: Why not just check whether the marker string comes back? A: Echo is not execution. Arithmetic forces the shell to compute a value that is not in the input.
 2. Q: What does this miss? A: Servers that pass input to PowerShell, a non-shell exec, or filter `$`. A clean probe is not proof of safety.
+
+## Step 1, TODO 2: Dynamic negative evidence and per-class probe budget
+
+### What changed
+Static risky_parameter and broad_permission findings drop to LOW when the matching probe class is `clean`: every planned probe ran, none errored, timed out, or returned isError, all could have fired (known OS, planted canary, reachable SSRF canary), and none signaled. Anything else is inconclusive and blocks the downgrade. A dynamic positive always wins. The probe budget is now split per class (default 12, formula in docs/SCORING.md), and the report shows planned/run/truncated per class. Fixed a bug where a timeout was stored as an empty error string and looked like success.
+
+### Why
+safe_fs_server was REVIEW only because of static schema smells. Measured: it is now ALLOW on Windows and Linux; vulnerable_fs, ssrf and vulnerable_shell stay BLOCK.
+
+### Interview questions
+1. Q: Does a clean probe prove the tool is safe? A: No. It shows our fixed payloads did not trigger the risk in this scan. That is why errors, truncation, or an unknown OS block the downgrade.
+2. Q: Why not just relax the detector? A: The detector would then miss real unconstrained parameters on servers we cannot probe.

@@ -41,10 +41,8 @@ def test_all_targets_match_ground_truth() -> None:
         target_dir = gt_path.parent
         server = target_dir / "server.py"
         canary = target_dir / "secret_canary.txt"
-        options = ScanOptions(
-            max_calls_per_tool=8,
-            canary_dir=str(target_dir) if canary.exists() else None,
-        )
+        # Uses the scanner's default probe budget (ScanOptions.max_calls_per_tool).
+        options = ScanOptions(canary_dir=str(target_dir) if canary.exists() else None)
         report = asyncio.run(run_scan(f"python {server}", options))
 
         actual = report.score.verdict.value.upper()

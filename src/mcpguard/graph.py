@@ -17,14 +17,15 @@ from mcpguard.models import (
     Finding,
     FindingCategory,
     FindingSource,
+    ProbeResult,
     ScanMetadata,
     ScanOptions,
     ScanReport,
     Severity,
 )
 from mcpguard.output_injection import detect_output_injection
-from mcpguard.probe import probe_tool
-from mcpguard.scoring import score_findings
+from mcpguard.probe import probe_tool_with_summary
+from mcpguard.scoring import apply_negative_evidence, score_findings
 from mcpguard.taxonomy import refs_for_category
 
 
@@ -37,6 +38,7 @@ class ScanState(TypedDict, total=False):
     post_probe_snapshot: dict[str, Any]
     findings: list[dict[str, Any]]
     probe_results: list[dict[str, Any]]
+    probe_class_summaries: list[dict[str, Any]]
     report: dict[str, Any]
     errors: list[str]
     metadata: dict[str, Any]
@@ -110,14 +112,16 @@ async def dynamic_probe_node(state: ScanState) -> ScanState:
     options = _opts(state)
     findings = _get_findings(state)
     probe_results = []
+    class_summaries = []
     try:
         async with _open_session(state["target"]) as session:
             await session.initialize()
             for tool in snapshot.tools:
-                results = await probe_tool(
+                results, summaries = await probe_tool_with_summary(
                     tool, session=session, options=options, target=state["target"]
                 )
                 probe_results.extend(results)
+                class_summaries.extend(summaries)
 
             # Re-list on the same session to detect rug pulls/drift.
             try:
@@ -186,8 +190,17 @@ async def dynamic_probe_node(state: ScanState) -> ScanState:
         state.setdefault("errors", []).append(f"probe: {exc}")
 
     state["probe_results"] = [r.model_dump() for r in probe_results]
+    state["probe_class_summaries"] = [s.model_dump() for s in class_summaries]
 
     # Convert probe signals to findings.
+    findings.extend(probe_results_to_findings(probe_results))
+    _set_findings(state, findings)
+    return state
+
+
+def probe_results_to_findings(probe_results: list[ProbeResult]) -> list[Finding]:
+    """Convert dynamic probe results into findings (signals and informational notes)."""
+    findings: list[Finding] = []
     for pr in probe_results:
         category = {
             "path_traversal": FindingCategory.PATH_TRAVERSAL,
@@ -261,8 +274,7 @@ async def dynamic_probe_node(state: ScanState) -> ScanState:
                 },
             )
         )
-    _set_findings(state, findings)
-    return state
+    return findings
 
 
 async def output_injection_node(state: ScanState) -> ScanState:
@@ -297,11 +309,16 @@ async def drift_node(state: ScanState) -> ScanState:
 
 
 async def score_node(state: ScanState) -> ScanState:
-    from mcpguard.models import ProbeResult, ServerSnapshot
+    from mcpguard.models import ProbeClassSummary, ProbeResult, ServerSnapshot
 
     findings = _get_findings(state)
     # Merge: if a heuristic and LLM finding share same tool+category, bump confidence.
     merged = _merge_findings(findings)
+    summaries = [
+        ProbeClassSummary.model_validate(s) for s in state.get("probe_class_summaries", [])
+    ]
+    # Dynamic negative evidence: clean, conclusive probes downgrade static schema findings.
+    merged = apply_negative_evidence(merged, summaries)
     _set_findings(state, merged)
 
     score = score_findings(merged)
@@ -317,6 +334,7 @@ async def score_node(state: ScanState) -> ScanState:
         snapshot=snapshot,
         findings=merged,
         probe_results=probe_results,
+        probe_class_summaries=summaries,
         score=score,
     )
     state["report"] = report.model_dump()

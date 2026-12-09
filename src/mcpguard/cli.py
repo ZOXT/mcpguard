@@ -25,7 +25,9 @@ def scan(
     i_own_this: bool = typer.Option(
         False, "--i-own-this", help="Allow scanning non-local targets you own"
     ),
-    max_calls: int = typer.Option(8, "--max-calls", help="Max probe calls per tool"),
+    max_calls: int = typer.Option(
+        12, "--max-calls", help="Max probe calls per tool (see docs/SCORING.md)"
+    ),
     canary_dir: str | None = typer.Option(
         None,
         "--canary-dir",

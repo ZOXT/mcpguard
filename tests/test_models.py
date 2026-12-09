@@ -60,6 +60,6 @@ def test_scan_report_json_round_trip() -> None:
 def test_scan_options_defaults() -> None:
     opts = ScanOptions()
     assert opts.i_own_this is False
-    assert opts.max_calls_per_tool == 8
+    assert opts.max_calls_per_tool == 12  # approved default, see docs/SCORING.md
     assert opts.per_call_timeout_seconds == 5.0
     assert opts.total_timeout_seconds == 120.0

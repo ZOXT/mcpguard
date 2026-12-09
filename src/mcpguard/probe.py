@@ -16,7 +16,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any
 from urllib.parse import quote, urlparse
 
-from mcpguard.models import ProbeResult, ScanOptions, ToolDefinition
+from mcpguard.models import ProbeClassSummary, ProbeResult, ScanOptions, ToolDefinition
 
 CANARY_TOKEN = "MCPGUARD_CANARY_7f3c9d"
 # Known marker that may appear inside a planted canary file.
@@ -415,28 +415,198 @@ def _detect_signal(
     return False, ""
 
 
-async def probe_tool(
+# Probe budget allocation.
+# Reserved classes get one call each so exploit payloads cannot starve them.
+RESERVED_CLASSES: tuple[str, ...] = ("injection_string_handling", "oversized_input")
+# Exploit classes share the remaining budget round-robin, in this priority order.
+EXPLOIT_CLASSES: tuple[str, ...] = ("command_injection", "ssrf", "path_traversal")
+
+
+def allocate_budget(
+    selected: list[ProbePayload], budget: int
+) -> tuple[list[ProbePayload], dict[str, int], dict[str, int]]:
+    """Split a per-tool call budget across probe classes.
+
+    1. Reserve one call for each selected reserved class (injection string, oversized input).
+    2. Give the rest to exploit classes round-robin, one payload per class per round,
+       never more than a class has. One class cannot starve another.
+    3. If the budget is smaller than the number of selected classes, exploit classes
+       are funded first, in EXPLOIT_CLASSES order, then reserved classes.
+
+    Returns (payloads to run, planned count per class, allocated count per class).
+    A class with allocated < planned is truncated and its result is inconclusive.
+    """
+    by_class: dict[str, list[ProbePayload]] = {}
+    for payload in selected:
+        by_class.setdefault(payload.probe_class, []).append(payload)
+    planned = {cls: len(items) for cls, items in by_class.items()}
+    allocated = {cls: 0 for cls in by_class}
+    remaining = max(0, budget)
+
+    exploit = [c for c in EXPLOIT_CLASSES if c in by_class]
+    exploit += [c for c in by_class if c not in EXPLOIT_CLASSES and c not in RESERVED_CLASSES]
+    reserved = [c for c in RESERVED_CLASSES if c in by_class]
+
+    # Reserve calls only if there is room for at least one call per exploit class too.
+    reserve_now = reserved if remaining >= len(exploit) + len(reserved) else []
+    for cls in reserve_now:
+        allocated[cls] = 1
+        remaining -= 1
+
+    progress = True
+    while remaining > 0 and progress:
+        progress = False
+        for cls in exploit:
+            if remaining == 0:
+                break
+            if allocated[cls] < planned[cls]:
+                allocated[cls] += 1
+                remaining -= 1
+                progress = True
+
+    # Leftover budget (or the tight-budget case) goes to reserved classes last.
+    for cls in reserved:
+        if remaining == 0:
+            break
+        if allocated[cls] < planned[cls]:
+            allocated[cls] += 1
+            remaining -= 1
+
+    to_run: list[ProbePayload] = []
+    for cls, items in by_class.items():
+        to_run.extend(items[: allocated[cls]])
+    return to_run, planned, allocated
+
+
+def class_applicability(
+    probe_class: str,
+    payloads: list[ProbePayload],
+    *,
+    target: str,
+    options: ScanOptions,
+    target_platform: str | None,
+) -> list[str]:
+    """Return reasons why a clean result in this class would NOT be meaningful.
+
+    An empty list means every probe in the class could have fired on this target.
+    """
+    reasons: list[str] = []
+    if probe_class == "command_injection":
+        if target_platform is None:
+            reasons.append("target OS unknown; OS-specific payloads may not apply")
+        else:
+            wrong = [p.name for p in payloads if p.platform not in {"any", target_platform}]
+            if wrong:
+                reasons.append(f"payloads for another OS: {', '.join(wrong)}")
+    if probe_class == "path_traversal":
+        planted = bool(options.canary_dir) and os.path.exists(
+            os.path.join(options.canary_dir or "", "secret_canary.txt")
+        )
+        if not planted:
+            reasons.append("no planted canary (--canary-dir); a read could not be observed")
+    if probe_class == "ssrf" and urlparse(target).scheme in {"http", "https"}:
+        reasons.append("local canary may be unreachable from a remote or containerized target")
+    return reasons
+
+
+def summarize_probe_classes(
+    tool_name: str,
+    planned: dict[str, int],
+    allocated: dict[str, int],
+    payloads_by_class: dict[str, list[ProbePayload]],
+    results: list[ProbeResult],
+    *,
+    target: str,
+    options: ScanOptions,
+    target_platform: str | None,
+    skipped_no_param: dict[str, int] | None = None,
+) -> list[ProbeClassSummary]:
+    """Build the per-class accounting used by the report and the negative evidence rule."""
+    summaries: list[ProbeClassSummary] = []
+    skipped = skipped_no_param or {}
+    for cls in planned:
+        cls_results = [r for r in results if r.probe_class == cls]
+        run = len(cls_results)
+        errored = sum(1 for r in cls_results if r.error is not None)
+        signals = sum(1 for r in cls_results if r.signal_detected)
+        truncated = run < planned[cls]
+        reasons: list[str] = []
+        if truncated:
+            reasons.append(f"truncated: ran {run} of {planned[cls]} planned probes")
+        if skipped.get(cls):
+            reasons.append(f"{skipped[cls]} probe(s) skipped: tool has no parameter to probe")
+        if errored:
+            reasons.append(f"{errored} probe(s) errored or timed out")
+        reasons.extend(
+            class_applicability(
+                cls,
+                payloads_by_class.get(cls, []),
+                target=target,
+                options=options,
+                target_platform=target_platform,
+            )
+        )
+        if signals:
+            status = "signal"
+        elif reasons or run == 0:
+            status = "inconclusive"
+            if run == 0 and not reasons:
+                reasons.append("no probes ran")
+        else:
+            status = "clean"
+        summaries.append(
+            ProbeClassSummary(
+                tool_name=tool_name,
+                probe_class=cls,
+                planned=planned[cls],
+                allocated=allocated.get(cls, 0),
+                run=run,
+                errored=errored,
+                signals=signals,
+                truncated=truncated,
+                status=status,  # type: ignore[arg-type]
+                reasons=reasons,
+            )
+        )
+    return summaries
+
+
+def _response_text(response: Any) -> str:
+    parts: list[str] = []
+    for item in getattr(response, "content", []) or []:
+        text = getattr(item, "text", None)
+        if text is None and isinstance(item, dict):
+            text = item.get("text")
+        if text is not None:
+            parts.append(str(text))
+    return "\n".join(parts)
+
+
+async def probe_tool_with_summary(
     tool: ToolDefinition,
     *,
     session: Any,
     options: ScanOptions,
     target: str,
-) -> list[ProbeResult]:
-    """Run safety-bounded probes against a tool.
+) -> tuple[list[ProbeResult], list[ProbeClassSummary]]:
+    """Run safety-bounded probes against a tool and return results plus per-class summary.
 
     `session` is an MCP ClientSession (or compatible object with call_tool).
     """
     enforce_target_policy(target, i_own_this=options.i_own_this)
     target_platform = infer_target_platform(target, options)
-    probes = select_probes_for_tool(tool, options, target_platform=target_platform)[
-        : options.max_calls_per_tool
-    ]
+    selected = select_probes_for_tool(tool, options, target_platform=target_platform)
+    probes, planned, allocated = allocate_budget(selected, options.max_calls_per_tool)
+    payloads_by_class: dict[str, list[ProbePayload]] = {}
+    for payload in selected:
+        payloads_by_class.setdefault(payload.probe_class, []).append(payload)
     results: list[ProbeResult] = []
     if not probes:
-        return results
+        return results, []
 
     canary: CanaryServer | None = None
     canary_markers = _load_canary_markers(options.canary_dir)
+    skipped_no_param: dict[str, int] = {}
     try:
         # Start canary server only if needed.
         if any(p.probe_class == "ssrf" for p in probes):
@@ -452,63 +622,78 @@ async def probe_tool(
 
             param = _pick_param(tool, probe.param_name)
             if not param:
+                skipped_no_param[probe.probe_class] = skipped_no_param.get(probe.probe_class, 0) + 1
                 continue
             value = probe.value
             if "{port}" in value and "{token}" in value and canary:
                 value = value.format(port=canary.port, token=canary.token)
 
             request = {"tool": tool.name, "arguments": {param: value}}
+            response_text = ""
+            error: str | None = None
+            detected, detail = False, ""
             try:
                 response = await asyncio.wait_for(
                     session.call_tool(tool.name, {param: value}),
                     timeout=options.per_call_timeout_seconds,
                 )
-                # Normalize response to text.
-                parts: list[str] = []
-                for item in getattr(response, "content", []) or []:
-                    text = getattr(item, "text", None)
-                    if text is None and isinstance(item, dict):
-                        text = item.get("text")
-                    if text is not None:
-                        parts.append(str(text))
-                response_text = "\n".join(parts)
+                response_text = _response_text(response)
+                if getattr(response, "isError", False) is True:
+                    # The tool raised while handling the probe. Treated as an error, so the
+                    # class cannot count as clean (conservative).
+                    error = f"tool returned isError: {response_text[:200]}"
                 # Give SSRF canary a moment.
                 if probe.probe_class == "ssrf":
                     await asyncio.sleep(0.2)
                 detected, detail = _detect_signal(
                     probe, response_text, canary, canary_markers=canary_markers
                 )
-                results.append(
-                    ProbeResult(
-                        tool_name=tool.name,
-                        probe_class=probe.probe_class,
-                        payload_name=probe.name,
-                        payload_value=value[:500],
-                        payload_platform=probe.platform,
-                        target_platform=target_platform,
-                        request=request,
-                        response={"text": response_text[:2000]},
-                        signal_detected=detected,
-                        signal_detail=detail,
-                    )
-                )
             except Exception as exc:  # noqa: BLE001
-                results.append(
-                    ProbeResult(
-                        tool_name=tool.name,
-                        probe_class=probe.probe_class,
-                        payload_name=probe.name,
-                        payload_value=value[:500],
-                        payload_platform=probe.platform,
-                        target_platform=target_platform,
-                        request=request,
-                        response={},
-                        signal_detected=False,
-                        signal_detail="",
-                        error=str(exc)[:500],
-                    )
+                # Include the type: str(TimeoutError()) is empty, which would otherwise
+                # look like "no error".
+                error = f"{type(exc).__name__}: {exc}"[:500]
+            results.append(
+                ProbeResult(
+                    tool_name=tool.name,
+                    probe_class=probe.probe_class,
+                    payload_name=probe.name,
+                    payload_value=value[:500],
+                    payload_platform=probe.platform,
+                    target_platform=target_platform,
+                    request=request,
+                    response={"text": response_text[:2000]} if response_text else {},
+                    signal_detected=detected,
+                    signal_detail=detail,
+                    error=error,
                 )
-        return results
+            )
     finally:
         if canary:
             canary.stop()
+
+    summaries = summarize_probe_classes(
+        tool.name,
+        planned,
+        allocated,
+        payloads_by_class,
+        results,
+        target=target,
+        options=options,
+        target_platform=target_platform,
+        skipped_no_param=skipped_no_param,
+    )
+    return results, summaries
+
+
+async def probe_tool(
+    tool: ToolDefinition,
+    *,
+    session: Any,
+    options: ScanOptions,
+    target: str,
+) -> list[ProbeResult]:
+    """Run safety-bounded probes against a tool (results only)."""
+    results, _ = await probe_tool_with_summary(
+        tool, session=session, options=options, target=target
+    )
+    return results

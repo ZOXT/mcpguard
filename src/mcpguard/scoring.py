@@ -8,7 +8,15 @@ from __future__ import annotations
 
 from collections import Counter
 
-from mcpguard.models import Finding, FindingCategory, FindingSource, ScoreSummary, Severity, Verdict
+from mcpguard.models import (
+    Finding,
+    FindingCategory,
+    FindingSource,
+    ProbeClassSummary,
+    ScoreSummary,
+    Severity,
+    Verdict,
+)
 
 SEVERITY_WEIGHTS: dict[Severity, int] = {
     Severity.CRITICAL: 10,
@@ -26,6 +34,91 @@ DYNAMIC_EXPLOIT_CATEGORIES = {
     FindingCategory.COMMAND_INJECTION,
     FindingCategory.SSRF,
 }
+
+
+# Static categories that dynamic probes can provide negative evidence for.
+NEGATIVE_EVIDENCE_CATEGORIES = {FindingCategory.RISKY_PARAMETER, FindingCategory.BROAD_PERMISSION}
+
+# Parameter-name fragments and broad-permission capabilities mapped to the probe class
+# that tests them. Anything not listed (for example sql/database) has no probe.
+_PARAM_TO_CLASS: tuple[tuple[tuple[str, ...], str], ...] = (
+    (("path", "file"), "path_traversal"),
+    (("command", "cmd", "shell", "script"), "command_injection"),
+    (("url", "uri", "href", "endpoint"), "ssrf"),
+)
+_CAPABILITY_TO_CLASS: dict[str, str] = {
+    "file system access": "path_traversal",
+    "shell execution": "command_injection",
+    "arbitrary network fetch": "ssrf",
+}
+
+
+def matching_probe_class(f: Finding) -> str | None:
+    """Return the probe class that tests a risky_parameter/broad_permission finding."""
+    if f.category == FindingCategory.RISKY_PARAMETER:
+        name = str(f.details.get("parameter", "")).lower()
+        for fragments, cls in _PARAM_TO_CLASS:
+            if any(fr in name for fr in fragments):
+                return cls
+        return None
+    if f.category == FindingCategory.BROAD_PERMISSION:
+        return _CAPABILITY_TO_CLASS.get(str(f.details.get("capability", "")))
+    return None
+
+
+def apply_negative_evidence(
+    findings: list[Finding], summaries: list[ProbeClassSummary]
+) -> list[Finding]:
+    """Downgrade static risky_parameter/broad_permission findings to LOW when probes are clean.
+
+    Per tool, all or nothing. The downgrade applies only if:
+    - no dynamic finding on the tool has signal_detected=True (a positive always wins),
+    - every risky_parameter/broad_permission finding on the tool maps to a probe class,
+    - every one of those classes has status "clean": all planned probes ran, none errored
+      or timed out, all could have fired on this target, and none produced a signal.
+    Anything inconclusive (errors, timeouts, truncation, wrong or unknown OS, no planted
+    canary) blocks the downgrade. Clean probes are not proof of safety; see docs/SCORING.md.
+    """
+    by_tool: dict[str, dict[str, ProbeClassSummary]] = {}
+    for s in summaries:
+        by_tool.setdefault(s.tool_name, {})[s.probe_class] = s
+
+    tools = {f.tool_name for f in findings if f.category in NEGATIVE_EVIDENCE_CATEGORIES}
+    for tool in tools:
+        if tool is None:
+            continue
+        static = [
+            f
+            for f in findings
+            if f.tool_name == tool
+            and f.category in NEGATIVE_EVIDENCE_CATEGORIES
+            and f.source == FindingSource.HEURISTIC
+        ]
+        positive = any(
+            f.tool_name == tool
+            and f.source == FindingSource.DYNAMIC
+            and f.details.get("signal_detected") is True
+            for f in findings
+        )
+        if positive or not static:
+            continue
+        classes = [matching_probe_class(f) for f in static]
+        if any(c is None for c in classes):
+            continue
+        tool_summaries = by_tool.get(tool, {})
+        needed = {c for c in classes if c is not None}
+        if not all(c in tool_summaries and tool_summaries[c].status == "clean" for c in needed):
+            continue
+        for f, cls in zip(static, classes, strict=True):
+            assert cls is not None
+            n = tool_summaries[cls].run
+            note = f"{n} probes, no signal"
+            f.details["mitigated_by_dynamic"] = note
+            f.details["mitigated_by_probe_class"] = cls
+            f.details["original_severity"] = f.severity.value
+            f.severity = Severity.LOW
+            f.evidence = f"{f.evidence} | mitigated_by_dynamic: {note} ({cls})"
+    return findings
 
 
 def _is_confirmed(f: Finding) -> bool:
@@ -162,6 +255,13 @@ def score_findings(findings: list[Finding]) -> ScoreSummary:
             )
 
     # Extra context notes (do not affect verdict).
+    mitigated = [f for f in findings if f.details.get("mitigated_by_dynamic")]
+    if mitigated:
+        tools = ", ".join(sorted({f.tool_name or "-" for f in mitigated}))
+        notes.append(
+            f"{len(mitigated)} static finding(s) downgraded to LOW by dynamic negative "
+            f"evidence (tools: {tools}). Clean probes are not proof of safety."
+        )
     low_conf = [f for f in findings if not _is_confirmed(f)]
     if low_conf:
         notes.append(

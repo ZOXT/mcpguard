@@ -174,6 +174,29 @@ class ProbeResult(BaseModel):
     error: str | None = None
 
 
+class ProbeClassSummary(BaseModel):
+    """Per-tool, per-probe-class accounting of the probe budget and outcome.
+
+    status values:
+    - signal: at least one probe in the class produced a signal.
+    - clean: every planned probe ran to completion, could have fired, and none signaled.
+    - inconclusive: something prevents treating the class as clean (see reasons).
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    tool_name: str
+    probe_class: str
+    planned: int = 0  # applicable payloads selected for this class before budgeting
+    allocated: int = 0  # payloads the budget allowed
+    run: int = 0  # probe calls actually made
+    errored: int = 0  # calls that raised, timed out, or returned isError
+    signals: int = 0
+    truncated: bool = False  # run < planned (budget, timeout, or missing parameter)
+    status: Literal["signal", "clean", "inconclusive"] = "inconclusive"
+    reasons: list[str] = Field(default_factory=list)
+
+
 class ScanMetadata(BaseModel):
     """Metadata attached to a scan report."""
 
@@ -211,6 +234,7 @@ class ScanReport(BaseModel):
     snapshot: ServerSnapshot
     findings: list[Finding] = Field(default_factory=list)
     probe_results: list[ProbeResult] = Field(default_factory=list)
+    probe_class_summaries: list[ProbeClassSummary] = Field(default_factory=list)
     score: ScoreSummary
 
 
@@ -220,7 +244,7 @@ class ScanOptions(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     i_own_this: bool = False
-    max_calls_per_tool: int = Field(default=8, ge=1, le=50)
+    max_calls_per_tool: int = Field(default=12, ge=1, le=50)
     per_call_timeout_seconds: float = Field(default=5.0, gt=0, le=60)
     total_timeout_seconds: float = Field(default=120.0, gt=0, le=600)
     fail_on: Verdict | None = None

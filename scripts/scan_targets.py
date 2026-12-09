@@ -27,7 +27,7 @@ def main() -> None:
             continue
         gt = json.loads((d / "ground_truth.json").read_text(encoding="utf-8"))
         canary = d / "secret_canary.txt"
-        opts = ScanOptions(max_calls_per_tool=8, canary_dir=str(d) if canary.exists() else None)
+        opts = ScanOptions(canary_dir=str(d) if canary.exists() else None)
         try:
             rep = asyncio.run(run_scan(f"python {server}", opts))
         except Exception as exc:  # noqa: BLE001
@@ -43,6 +43,11 @@ def main() -> None:
             print(
                 f"  {f.severity.value:8} {f.category.value:26} {f.tool_name} "
                 f"conf={f.confidence:.2f} src={f.source.value} | {f.evidence[:90]}"
+            )
+        for s in rep.probe_class_summaries:
+            print(
+                f"  class {s.tool_name}/{s.probe_class}: planned={s.planned} run={s.run} "
+                f"truncated={s.truncated} errored={s.errored} status={s.status} {s.reasons}"
             )
         signals = [(p.probe_class, p.payload_name) for p in rep.probe_results if p.signal_detected]
         errors = [(p.payload_name, (p.error or "")[:80]) for p in rep.probe_results if p.error]
