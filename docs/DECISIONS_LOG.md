@@ -70,3 +70,15 @@ Decisions made during the autonomous run without asking, following the policy: p
 - Default image contains only Python and `mcp` 1.30.0 (from uv.lock). Alternative: install the whole project into the image (rejected: the target does not need MCPGuard's dependencies, and a smaller image is a smaller attack surface).
 - Docker tests skip when no Linux Docker daemon is present (local machines without Docker). On GitHub's ubuntu runners Docker is available, so they run in CI.
 - .env masking: the first version mounted the whole working directory, so a target scanned from the repo root could read the local .env (API keys) and return it in tool output. Now .env and .env.* (except .env.example) are masked with /dev/null mounts; tested with a temporary .env.
+
+## D10. Finding status semantics (Phase C3)
+
+- The four statuses separate what was observed (confirmed) from text judgments (suspicious), and, for declared capabilities, probed-without-signal (potential) from not conclusively probed (untested).
+- Hidden-instruction text is "suspicious", not "confirmed", even though the text is certainly present: the finding is a judgment that the text is malicious, not an observation of harmful behavior.
+- A capability finding is "confirmed" when its matching probe class signaled, because the probe corroborates the capability.
+- Status never changes the verdict. Alternative: use status in scoring (rejected: the scoring rules are tested and documented; changing them for a reporting feature would move verdicts without new evidence).
+
+## D11. Capability table derivation (Phase C4)
+
+- Derived from existing evidence only: probe class selection, static capability findings, dynamic signals, and cross-tool reference findings (which now record `referenced_tool`). No new detector.
+- Values are observed / declared / - rather than yes/no, so the table never claims a capability is absent.

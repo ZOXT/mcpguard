@@ -315,3 +315,23 @@ vulnerable_fs_server, vulnerable_shell_server, ssrf_server: BLOCK under --isolat
 2. Q: How does SSRF detection work with no network? A: The internal network has one other host, the canary container. A request reaching it is the signal.
 3. Q: What happens if Docker is down? A: The scan fails before starting the target. Tested with a target that would write a marker file.
 4. Q: What can the target still see? A: The working directory, read-only. Do not run it from a directory with secrets.
+
+## Phase C3: Finding status
+
+### What changed
+Every finding has `status`: confirmed, suspicious, potential, or untested (src/mcpguard/status.py), set in the shared decision path and shown in the reports. 8 tests in tests/test_status.py.
+
+### Why
+Severity says how bad something would be; status says how sure we are it is real. A reviewer should treat "confirmed path traversal" and "untested risky parameter" differently even at the same severity.
+
+### Interview questions
+1. Q: Why is a hidden instruction only "suspicious"? A: The text is there, but calling it malicious is a judgment. Confirmed is reserved for observed behavior.
+2. Q: What does "potential" mean? A: The tool declares a dangerous capability, our probes for it ran fully and saw nothing. Not proof of safety.
+
+## Phase C4: Tool capability table
+
+### What changed
+Reports show a per-tool table (file, network, shell, cross-tool) with observed / declared / - (src/mcpguard/capabilities.py). Cross-tool lists referenced tool names. Tests in tests/test_capabilities.py include real targets (shell observed on vulnerable_shell_server, network observed on ssrf_server, cross-tool on poisoned_server, all "-" on safe_server).
+
+### Interview questions
+1. Q: Can "-" be trusted? A: No. It means nothing in the definition or our probes indicated the capability. A tool can hide what it does.

@@ -37,9 +37,9 @@ Read this first after a context reset, then docs/DECISIONS_LOG.md and docs/. Nev
 ### Phase C: Hardening
 - [x] C1 approve / --baseline (D5), tests/test_baseline.py
 - [x] C2 --isolate (D9): fs/shell/ssrf targets BLOCK isolated; tests/test_isolate.py
-- [ ] C3 finding status (next)
-- [ ] C4 capability table
-- [ ] C5 related work
+- [x] C3 finding status (D10), tests/test_status.py
+- [x] C4 capability table (D11), tests/test_capabilities.py
+- [ ] C5 related work (next)
 
 ### Phase D: External benchmark
 - [ ] D1 SAF-MCP hackathon server

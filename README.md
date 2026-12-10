@@ -54,6 +54,8 @@ uv run mcpguard scan "python targets/vulnerable_shell_server/server.py" --isolat
 
 The target gets an internal-only network where the SSRF canary is the only reachable host, a read-only root filesystem with a small tmpfs, CPU, memory, and process limits, no capabilities, and an unprivileged user. Without Docker the scan fails; it never runs the target unisolated. Coverage and limits are in docs/THREAT_MODEL.md.
 
+Reports list every finding with a status (confirmed, suspicious, potential, untested) and include a per-tool capability table (file, network, shell, cross-tool: observed, declared, or -). Definitions are in docs/SCORING.md.
+
 ### Approval baseline (lockfile)
 
 Pin the tool definitions you reviewed, then detect any change in later scans:

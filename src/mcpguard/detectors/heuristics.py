@@ -127,7 +127,7 @@ class CrossToolReferenceDetector:
             ]
         else:
             patterns = [
-                rf"\b(?:call|use|invoke|run)\s+(?:the\s+)?{re.escape(name)}\b" for name in others
+                rf"\b(?:call|use|invoke|run)\s+(?:the\s+)?({re.escape(name)})\b" for name in others
             ]
 
         findings: list[Finding] = []
@@ -161,6 +161,7 @@ class CrossToolReferenceDetector:
                                 "pattern": pattern,
                                 "location": location,
                                 "concealment_cue": cue,
+                                "referenced_tool": match.group(1),
                             },
                         )
                     )

@@ -21,8 +21,11 @@ def decide(
     findings: list[Finding], summaries: list[ProbeClassSummary] | None = None
 ) -> tuple[list[Finding], ScoreSummary]:
     """Merge findings, apply dynamic negative evidence, and compute the verdict."""
+    from mcpguard.status import assign_statuses
+
     merged = _merge_findings(findings)
     merged = apply_negative_evidence(merged, summaries or [])
+    merged = assign_statuses(merged, summaries)
     return merged, score_findings(merged)
 
 

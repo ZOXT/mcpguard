@@ -117,3 +117,18 @@ The broad-permission detector blanks snake_case identifiers in the description t
 | Server version differs | info | 0.99 |
 
 A single high finding is REVIEW under the existing rules. There is no BLOCK rule for this category: a change since approval is certain but can be a legitimate update. If the new text is malicious, the static layer analyzes it like any other definition and can BLOCK through its own rules. In-scan drift (`rug_pull`, critical) is different: a server that changes its tools in the middle of a session after being called has no benign explanation in this threat model, so it blocks.
+
+## Finding status
+
+Every finding carries a status that says how strong its evidence is. Status is set in `decision.decide` (src/mcpguard/status.py) after negative evidence is applied. It is shown in the Markdown, JSON, and HTML reports. It does not change the verdict.
+
+| Status | Meaning | Examples |
+|---|---|---|
+| confirmed | Behavior observed directly in this scan | dynamic probe signal; drift; change since approval; output injection in a real response (confidence >= 0.7); a static capability finding whose probe class signaled |
+| suspicious | Judgment about definition text | hidden instruction, tool poisoning, cross-tool reference, invisible unicode, encoded blob, long description; any LLM judge finding; output injection below 0.7 |
+| potential | Capability declared; matching probes ran conclusively with no signal | risky_parameter `path` with a clean path_traversal class; informational probe observations |
+| untested | Capability declared; no conclusive probe | probe class inconclusive (errors, no canary, unknown OS) or not run; no probe class exists (SQL, templates); LLM judge failed |
+
+## Tool capability table
+
+Reports include a per-tool table with columns file, network, shell, cross-tool. A cell is `observed` when a dynamic probe signaled for that capability, `declared` when the definition implies it (a static risky_parameter/broad_permission finding or probe class selection from the tool's text and schema), and `-` otherwise. For cross-tool, the referenced tool names are listed. The table describes what the definition and our probes show, not what the server can do: `-` is not proof of absence.

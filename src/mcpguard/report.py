@@ -46,15 +46,40 @@ def render_markdown(report: ScanReport) -> str:
         lines.append("No findings.")
         lines.append("")
     else:
-        lines.append("| Severity | Category | Tool | Source | Confidence | Title |")
-        lines.append("|---|---|---|---|---:|---|")
+        lines.append("| Severity | Status | Category | Tool | Source | Confidence | Title |")
+        lines.append("|---|---|---|---|---|---:|---|")
         for f in report.findings:
             tool = f.tool_name or "-"
             lines.append(
-                f"| {f.severity.value} | {f.category.value} | {tool} | {f.source.value} | "
-                f"{f.confidence:.2f} | {f.title} |"
+                f"| {f.severity.value} | {f.status or '-'} | {f.category.value} | {tool} | "
+                f"{f.source.value} | {f.confidence:.2f} | {f.title} |"
             )
         lines.append("")
+        lines.append(
+            "Status: confirmed = behavior observed; suspicious = judgment about definition "
+            "text; potential = capability declared, probes ran without a signal; untested = "
+            "capability declared, no conclusive probe."
+        )
+        lines.append("")
+
+    lines.append("## Tool capabilities")
+    lines.append("")
+    if not report.capabilities:
+        lines.append("No tools.")
+    else:
+        lines.append("| Tool | File | Network | Shell | Cross-tool |")
+        lines.append("|---|---|---|---|---|")
+        for c in report.capabilities:
+            xref = c.cross_tool + (
+                f" ({', '.join(c.cross_tool_refs)})" if c.cross_tool_refs else ""
+            )
+            lines.append(f"| {c.tool_name} | {c.file} | {c.network} | {c.shell} | {xref} |")
+        lines.append("")
+        lines.append(
+            "observed = a probe produced a signal in this scan; declared = implied by the tool "
+            "definition; - = no indication (not proof of absence)."
+        )
+    lines.append("")
 
     lines.append("## Probe coverage")
     lines.append("")
@@ -97,7 +122,8 @@ def render_markdown(report: ScanReport) -> str:
             lines.append("")
             for f in findings:
                 lines.append(
-                    f"- **{f.title}** ({f.severity.value}, {f.category.value}, {f.source.value})"
+                    f"- **{f.title}** ({f.severity.value}, {f.status or '-'}, "
+                    f"{f.category.value}, {f.source.value})"
                 )
                 lines.append(f"  - Evidence: `{f.evidence}`")
                 if f.taxonomy_refs:

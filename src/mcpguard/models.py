@@ -141,6 +141,9 @@ class Finding(BaseModel):
     tool_name: str | None = None
     remediation: str
     details: dict[str, Any] = Field(default_factory=dict)
+    # Evidence strength: confirmed | potential | suspicious | untested (see status.py).
+    # Set by decision.decide; None before the decision step.
+    status: Literal["confirmed", "potential", "suspicious", "untested"] | None = None
 
 
 class JudgeResult(BaseModel):
@@ -228,6 +231,19 @@ class ScoreSummary(BaseModel):
     scoring_notes: list[str] = Field(default_factory=list)
 
 
+class ToolCapabilities(BaseModel):
+    """Per-tool capability row (see capabilities.py): observed | declared | -."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tool_name: str
+    file: str = "-"
+    network: str = "-"
+    shell: str = "-"
+    cross_tool: str = "-"
+    cross_tool_refs: list[str] = Field(default_factory=list)
+
+
 class ScanReport(BaseModel):
     """Full scan report written as JSON and rendered as Markdown."""
 
@@ -238,6 +254,7 @@ class ScanReport(BaseModel):
     findings: list[Finding] = Field(default_factory=list)
     probe_results: list[ProbeResult] = Field(default_factory=list)
     probe_class_summaries: list[ProbeClassSummary] = Field(default_factory=list)
+    capabilities: list[ToolCapabilities] = Field(default_factory=list)
     score: ScoreSummary
 
 

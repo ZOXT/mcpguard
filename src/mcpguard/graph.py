@@ -9,6 +9,7 @@ from urllib.parse import urlparse
 from langgraph.graph import END, StateGraph
 
 from mcpguard import __version__
+from mcpguard.capabilities import compute_capabilities
 from mcpguard.config import require_groq_key
 from mcpguard.connect import connect_and_snapshot
 from mcpguard.decision import decide
@@ -352,6 +353,7 @@ async def score_node(state: ScanState) -> ScanState:
         findings=merged,
         probe_results=probe_results,
         probe_class_summaries=summaries,
+        capabilities=compute_capabilities(snapshot.tools, merged, summaries),
         score=score,
     )
     state["report"] = report.model_dump()
