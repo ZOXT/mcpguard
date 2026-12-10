@@ -62,7 +62,9 @@ def render_markdown(report: ScanReport) -> str:
         lines.append("No dynamic probes ran.")
         lines.append("")
     else:
-        lines.append("| Tool | Probe class | Planned | Run | Truncated | Errored | Signals | Status |")
+        lines.append(
+            "| Tool | Probe class | Planned | Run | Truncated | Errored | Signals | Status |"
+        )
         lines.append("|---|---|---:|---:|---|---:|---:|---|")
         for s in report.probe_class_summaries:
             lines.append(

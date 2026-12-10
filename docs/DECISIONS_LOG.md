@@ -10,3 +10,4 @@ Decisions made during the autonomous run without asking, following the policy: p
 - Decision: anchor the patterns to the repo root (`/report.*`, `/reports/`), commit `report.py`, and revert the `py.typed` change.
 - Alternatives: keep `py.typed` (rejected: it did not address the cause; smallest scope wins); rename report.py (rejected: unnecessary).
 - Lesson: local green does not mean the repo is complete. Phase E includes a clean-clone test for this reason.
+- Second effect: ruff respects .gitignore, so report.py was never linted locally either; CI then caught an E501 in it (fixed).
