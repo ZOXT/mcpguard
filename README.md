@@ -1,8 +1,25 @@
 # MCPGuard
 
+MCPGuard scans an MCP server before you connect an AI agent to it and returns an evidence-based ALLOW, REVIEW, or BLOCK verdict.
+
 [![CI](https://github.com/ZOXT/mcpguard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ZOXT/mcpguard/actions/workflows/ci.yml)
 
-MCPGuard scans an MCP server before you connect an agent to it. It connects to the target server, analyzes the tool surface statically, probes risky tools dynamically inside a sandbox, and returns a verdict (ALLOW, REVIEW, BLOCK) with evidence and remediation advice.
+![HTML report for vulnerable_fs_server: BLOCK, path traversal confirmed by a planted canary](docs/images/3_vulnerable_fs_server.png)
+
+What it does:
+
+1. Reads every tool definition and flags hidden instructions, risky parameters, and cross-tool tricks (heuristics, plus an optional LLM judge).
+2. Calls risky tools with harmless canaries (planted file, computed number, canary HTTP server) to prove path traversal, command injection, or SSRF, optionally inside an isolated Docker container (`--isolate`).
+3. Detects tools that change mid-session or since you approved them (`mcpguard approve`, `--baseline`), and decides the verdict with fixed, tested rules.
+
+Headline result (2026-12-10, all 62 examples of an agent-written dataset; held-out and tune splits in [Evaluation](#evaluation)):
+
+| Mode | Recall | False positive rate | Avg latency per tool |
+|---|---:|---:|---:|
+| Heuristics only | 0.5769 (15 of 26) | 0.0 (0 of 36) | 0.002 s |
+| Heuristics + LLM judge (judge_v2, openai/gpt-oss-20b) | 0.9615 (25 of 26) | 0.0278 (1 of 36) | 2.904 s |
+
+Caveat: the dataset was written by an AI agent, not collected from real attacks, and is small. These numbers describe behavior on this dataset, not real-world detection rates. MCPGuard has not yet been validated on an external malicious server.
 
 ## Problem statement
 
