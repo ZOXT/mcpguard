@@ -2,7 +2,7 @@
 
 Entries are in the order the work was done. Numbers inside an entry were true when it was written; the current numbers (2026-12-10 final runs) are in README.md, docs/eval/RESULTS.md, and the summary below.
 
-Current summary: 9/9 targets match on Windows (Py 3.13) and Linux (Py 3.11), unchanged with --llm. Tests 123 passed, 1 skipped (Windows). Eval on 62 agent-written examples: heuristics P 1.0 R 0.5769 FPR 0.0; heuristics + judge_v2 (gpt-oss-20b) P 0.9615 R 0.9615 FPR 0.0278. External benchmark not run (image unavailable).
+Current summary: 9/9 targets match on Windows (Py 3.13) and Linux (Py 3.11), unchanged with --llm. Tests 124 passed, 1 skipped (Windows); 121 passed, 4 skipped (Linux container). Eval on 62 agent-written examples: heuristics P 1.0 R 0.5769 FPR 0.0; heuristics + judge_v2 (gpt-oss-20b) P 0.9615 R 0.9615 FPR 0.0278. External benchmark not run (image unavailable).
 
 This guide is updated after every milestone. It is meant to help explain the project in interviews.
 
@@ -384,3 +384,11 @@ Cloned from GitHub into an empty directory and followed only the README: `uv syn
 
 ### Interview questions
 1. Q: Why bother with a clean clone if CI passes? A: CI runs tests, not the README. Both bugs this project shipped to GitHub (an ignored source file, a bad example config) were invisible on my machine.
+
+## Demo hardening and consistency check (2026-12-10)
+
+### What changed
+Startup warning when the LLM model is not in the Groq models list; .env.example sets openai/gpt-oss-20b. AgentSafe citation corrected to Semgrep's hackathon post. scripts/demo.sh and scripts/demo.ps1 run the demo with expected verdicts and narration; recorded output in docs/demo_backup/; screenshots in docs/images/. README top rewritten.
+
+### Consistency check
+Every decimal in README, INTERVIEW_NOTES, STUDY_GUIDE, SCORING, DESIGN_DECISIONS was compared with docs/eval/results.json. All eval numbers matched. Fixed: test counts (123 to 124 on Windows, 120 to 121 in the Linux container, after the model-warning test was added) and the README example report excerpt (old format without the status column). Older dated entries keep the numbers that were true at the time.

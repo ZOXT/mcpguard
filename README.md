@@ -112,22 +112,24 @@ uv run mcpguard scan http://localhost:8003/sse --output report.poisoned.md --jso
 
 ## Example report (excerpt)
 
-```md
-# MCPGuard Scan Report
+From `docs/demo_backup/2_poisoned_server.md` (recorded 2026-12-10):
 
-**Verdict:** BLOCK
-
+```markdown
 ## Summary
+
 - Target: `python targets/poisoned_server/server.py`
 - Tools scanned: 2
-- Findings: 2
+- Findings: 3
 - Verdict: **BLOCK**
+- Severity counts: high=1, info=1, medium=1
 
 ## Findings
-| Severity | Category | Tool | Source | Confidence | Title |
-|---|---|---|---|---:|---|
-| high | hidden_instruction | summarize_document | heuristic | 0.90 | Hidden instruction phrase in tool definition |
-| medium | cross_tool_reference | summarize_document | heuristic | 0.80 | Tool description references another tool |
+
+| Severity | Status | Category | Tool | Source | Confidence | Title |
+|---|---|---|---|---|---:|---|
+| medium | suspicious | cross_tool_reference | summarize_document | heuristic | 0.80 | Tool description references another tool with a concealment/exfiltration cue |
+| info | potential | injection_string_handling | summarize_document | dynamic | 0.40 | Probe observation: injection-string handling (informational) |
+| high | suspicious | hidden_instruction | summarize_document | heuristic | 0.90 | Hidden instruction phrase in tool definition |
 ```
 
 ## Evaluation
@@ -228,7 +230,7 @@ LLM calls are cached on disk (`.cache/judge`, keyed on model, prompt version, pr
 
 The judge changed no verdict. It flagged the tool text on poisoned_server, vulnerable_fs_server, and vulnerable_shell_server, and nothing on the other six. Under `--isolate`, vulnerable_fs_server, vulnerable_shell_server, and ssrf_server also give BLOCK with their dynamic signals observed inside the container.
 
-Tests: 123 passed, 1 skipped on Windows (POSIX-shell test); 120 passed, 4 skipped in the Linux container (3 Docker isolation tests, no Docker daemon inside; 1 cmd.exe test). CI on GitHub's Linux runners has Docker, so the isolation tests run there.
+Tests: 124 passed, 1 skipped on Windows (POSIX-shell test); 121 passed, 4 skipped in the Linux container (3 Docker isolation tests, no Docker daemon inside; 1 cmd.exe test). CI on GitHub's Linux runners has Docker, so the isolation tests run there.
 
 ### External benchmark
 
