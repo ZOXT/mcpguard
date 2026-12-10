@@ -376,3 +376,11 @@ Re-ran the 9-target table on Windows (Py 3.13) and in the Linux test image (Py 3
 
 ### Interview questions
 1. Q: Where does each number come from? A: The eval numbers from docs/eval/results.json (per-example records), the target table from scripts/scan_targets.py, test counts from pytest on each platform. PROGRESS.md lists which run produced what.
+
+## Phase E3: Clean-clone test
+
+### What happened
+Cloned from GitHub into an empty directory and followed only the README: `uv sync --extra dev`, `cp .env.example .env`, the quick-start scan (ALLOW, three report files), the test commands (123 passed, 1 skipped; ruff and mypy clean), the approval baseline example (REVIEW with rug_pull_since_approval), and the --isolate example (BLOCK). One bug found: .env.example turned LangSmith tracing on with no key, so scans printed upload errors. Fixed.
+
+### Interview questions
+1. Q: Why bother with a clean clone if CI passes? A: CI runs tests, not the README. Both bugs this project shipped to GitHub (an ignored source file, a bad example config) were invisible on my machine.

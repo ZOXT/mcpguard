@@ -88,3 +88,8 @@ Decisions made during the autonomous run without asking, following the policy: p
 - `docker pull` of ghcr.io/bishnubista/saf-mcp-hackathon:hackathon is denied, the anonymous manifest request returns 401, and the hackathon repo has no server source. Details in targets/external_benchmark/RESULT.md.
 - Decision: document and skip, per the run instructions for a missing external dependency. No results are claimed.
 - Alternatives: log in to ghcr.io with the user's token (rejected: the image is documented as public, the available gh token lacks read:packages, and a benchmark that depends on a personal credential is not reproducible); write a look-alike server (rejected: it would be my guess at the vulnerability, not an external benchmark).
+
+## D13. Clean-clone test found .env.example enabling tracing without a key (Phase E3)
+
+- Following the README in a fresh clone, `cp .env.example .env` produced LANGSMITH_TRACING=true with an empty key, and every scan printed LangSmith 401 upload errors (verdicts were unaffected). I had set it to true in Phase B.
+- Fix: .env.example now has LANGSMITH_TRACING=false with a comment. The default model comment also now names the actual default (openai/gpt-oss-20b).
