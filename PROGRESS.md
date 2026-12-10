@@ -19,11 +19,11 @@ Read this first after a context reset, then docs/DECISIONS_LOG.md and docs/. Nev
 ## Autonomous run
 
 ### Phase A: CI green
-- [ ] A1 root cause and fix (in progress): mypy import-untyped on mcpguard.report; fix = py.typed (D1).
-- [ ] A2 CI badge
+- [x] A1 root cause: .gitignore `report.*` ignored src/mcpguard/report.py (D1). Fixed; CI run 48483638126 green on 3.11 and 3.13 (89 passed, 1 skipped each).
+- [x] A2 CI badge in README
 
 ### Phase B: LLM eval and LangSmith
-- [ ] B1 Groq model IDs from API
+- [ ] B1 Groq model IDs from API (in progress)
 - [ ] B2 caching + backoff
 - [ ] B3 judge_v2 from tune split only
 - [ ] B4 seed + eval (tune / held-out / all)

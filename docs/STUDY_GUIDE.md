@@ -247,3 +247,15 @@ A new test showed the "safe" demo server leaked a file from a sibling directory 
 ### Interview questions
 1. Q: What was wrong with the startswith check? A: It compares strings, not path components, so a sibling directory sharing the prefix passes. `is_relative_to` on resolved paths compares components.
 2. Q: Why make the LLM opt-in? A: Automatic `.env` loading would otherwise turn every scan into an LLM scan, changing verdicts and reproducibility.
+
+## Phase A: CI green
+
+### What changed
+CI had failed on every run. The cause was a `.gitignore` pattern I wrote, `report.*`, which also matched `src/mcpguard/report.py`, so that module was never committed. Locally the file existed, so all checks passed, and ruff even skipped it because ruff honors `.gitignore`. The pattern is now anchored (`/report.*`), report.py is committed, and a hidden E501 in it is fixed. CI passes on Python 3.11 and 3.13 (89 passed, 1 skipped each, e2e included). README has a CI badge.
+
+### Why
+A first guess (missing py.typed) changed the error message but not the cause. Reading the second error ("checked 23 source files", 24 locally) pointed to a missing file.
+
+### Interview questions
+1. Q: Why did local checks pass while CI failed? A: The file existed only in my working tree; git ignored it. Local green does not prove the repo is complete, which is why there is a clean-clone test.
+2. Q: How did you find it? A: Compared file counts between CI and local mypy output, then checked `git status --ignored`.

@@ -1,5 +1,7 @@
 # MCPGuard
 
+[![CI](https://github.com/ZOXT/mcpguard/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ZOXT/mcpguard/actions/workflows/ci.yml)
+
 MCPGuard scans an MCP server before you connect an agent to it. It connects to the target server, analyzes the tool surface statically, probes risky tools dynamically inside a sandbox, and returns a verdict (ALLOW, REVIEW, BLOCK) with evidence and remediation advice.
 
 ## Problem statement
