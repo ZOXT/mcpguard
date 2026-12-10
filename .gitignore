@@ -19,9 +19,9 @@ coverage.xml
 htmlcov/
 .coverage
 
-# Scan report outputs
-report.*
-reports/
+# Scan report outputs (anchored to the repo root so src/mcpguard/report.py is not ignored)
+/report.*
+/reports/
 
 # External benchmark scratch data
 flags/
