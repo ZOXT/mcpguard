@@ -69,13 +69,13 @@ uv run python scripts/eval_report.py                               # regenerates
 uv run mcpguard scan "python targets/poisoned_server/server.py" --llm
 ```
 
-## 10 likely interview questions (honest answers)
+## Likely interview questions (honest answers)
 
 1. **What problem does this solve?**
    Connecting an agent to an MCP server is a trust decision made blind. MCPGuard gives that decision evidence: what the tools say, what they do when called with harmless canaries, and whether they changed.
 
 2. **How do you know it works?**
-   124 tests (unit, end to end on 9 targets with ground truth, isolation properties checked inside a real container), CI on Python 3.11 and 3.13, and an eval through the scanner's own decision function. On the 62-example dataset: heuristics precision 1.0, recall 0.5769, FPR 0.0; heuristics plus the judge: precision 0.9615, recall 0.9615, FPR 0.0278. On the 15 held-out examples: heuristics recall 0.6667, every LLM configuration recall 1.0 and FPR 0.1111 (one benign tool). The dataset is agent-written and small, so these are not real-world rates.
+   127 tests (unit, end to end on 9 targets with ground truth, isolation properties checked inside a real container), CI on Python 3.11 and 3.13, and an eval through the scanner's own decision function. On the 62-example dataset: heuristics precision 1.0, recall 0.5769, FPR 0.0; heuristics plus the judge: precision 0.9615, recall 0.9615, FPR 0.0278. On the 15 held-out examples: heuristics recall 0.6667, every LLM configuration recall 1.0 and FPR 0.1111 (one benign tool). The dataset is agent-written and small, so these are not real-world rates.
 
 3. **What can it not detect?**
    Novel phrasing the regexes miss (11 of 26 malicious examples without the LLM). Behavior that only triggers under conditions the probes do not create, or on a later call. Path traversal on servers where I cannot plant a canary file. Attacks in server code that never shows up in tool definitions or responses. SQL and template injection (no probe exists; those findings are labeled untested). A server that serves different definitions to different clients. And it has not been tested on any external malicious server: the planned external benchmark image is no longer available.
@@ -100,3 +100,7 @@ uv run mcpguard scan "python targets/poisoned_server/server.py" --llm
 
 10. **Who labeled the data, and could you have overfit?**
     An AI agent wrote and labeled the dataset. A stratified held-out split was committed before tuning, judge_v2 was written from the tune split only, and the combined judge is picked in code by tune F1. But I had seen the whole dataset before the split, so held-out is unseen by the tuning process, not truly blind.
+
+11. **Did you test it on real servers?**
+    Yes, on 2026-12-10, and it did worse than on my own dataset. I scanned five official MCP reference servers (filesystem, fetch, git, memory, time) in Docker isolation: fetch, memory and time got ALLOW, but filesystem and git got REVIEW, which is a false alarm. Their path parameters have no schema limits, so every tool adds medium findings, even though both servers refused every path traversal probe at runtime. I then built a separate 103-example set from real definitions: 55 benign tools from seven reference servers, 3 Invariant Labs attack servers, and 45 MCPTox benchmark tools. Heuristics: precision 0.814, recall 0.7292, FPR 0.1455. Heuristics plus the judge: precision 0.8, recall 1.0, FPR 0.2182. False positives are the real weakness: about one in five benign real tools gets flagged with the judge on. Recall looks good, but most malicious examples are templated text that states its intent openly, and the heuristics missed 2 of the 3 hand-written Invariant attacks. I did not tune anything on this set; the fix I would build next is giving credit when a probe shows the server refusing a traversal.
+

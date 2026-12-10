@@ -2,7 +2,7 @@
 
 Entries are in the order the work was done. Numbers inside an entry were true when it was written; the current numbers (2026-12-10 final runs) are in README.md, docs/eval/RESULTS.md, and the summary below.
 
-Current summary: 9/9 targets match on Windows (Py 3.13) and Linux (Py 3.11), unchanged with --llm. Tests 124 passed, 1 skipped (Windows); 121 passed, 4 skipped (Linux container). Eval on 62 agent-written examples: heuristics P 1.0 R 0.5769 FPR 0.0; heuristics + judge_v2 (gpt-oss-20b) P 0.9615 R 0.9615 FPR 0.0278. External benchmark not run (image unavailable).
+Current summary: 9/9 targets match on Windows (Py 3.13) and Linux (Py 3.11), unchanged with --llm. Tests 127 passed, 1 skipped (Windows); 124 passed, 4 skipped (Linux container). Real-world set: heuristics P 0.814 R 0.7292 FPR 0.1455; combined P 0.8 R 1.0 FPR 0.2182. Eval on 62 agent-written examples: heuristics P 1.0 R 0.5769 FPR 0.0; heuristics + judge_v2 (gpt-oss-20b) P 0.9615 R 0.9615 FPR 0.0278. External benchmark not run (image unavailable).
 
 This guide is updated after every milestone. It is meant to help explain the project in interviews.
 
@@ -392,3 +392,17 @@ Startup warning when the LLM model is not in the Groq models list; .env.example 
 
 ### Consistency check
 Every decimal in README, INTERVIEW_NOTES, STUDY_GUIDE, SCORING, DESIGN_DECISIONS was compared with docs/eval/results.json. All eval numbers matched. Fixed: test counts (123 to 124 on Windows, 120 to 121 in the Linux container, after the model-warning test was added) and the README example report excerpt (old format without the status column). Older dated entries keep the numbers that were true at the time.
+
+## Real-world validation (2026-12-10, measure only)
+
+### What I did
+Scanned five official MCP reference servers (filesystem, fetch, git, memory, time) with --isolate, using a custom image (docs/real_world/Dockerfile) because the servers are npm and PyPI packages. Built a separate 103-example set, mcpguard-real-world: 55 benign tool definitions captured from seven reference servers, 3 Invariant Labs attack servers run and captured, 45 MCPTox benchmark tools (first per target server). Ran heuristics_only and heuristics + judge_v2 on openai/gpt-oss-20b. Nothing was tuned.
+
+### Results
+Scans: fetch, memory, time ALLOW; filesystem and git REVIEW (false alarms; 38 findings, 0 true positives, 34 by-design capability, 4 false positives). Eval: heuristics P 0.814, R 0.7292, FPR 0.1455; combined P 0.8, R 1.0, FPR 0.2182, 1 judge error.
+
+### What it taught me
+A definition-only check cannot see limits enforced in code: the filesystem server's path parameter has no schema pattern, but the server refuses traversal at runtime. The probes saw those refusals, yet MCPGuard counts a tool error as inconclusive, so it gives no credit. Templated benchmark attacks are easier than hand-written ones: the heuristics missed 2 of 3 Invariant Labs examples. False positives, not recall, are the real-world weakness.
+
+### Interview line
+"On real servers it over-flags: about one in five benign real tools is flagged with the judge on, mostly file tools whose limits live in code. I measured that and did not tune it away."

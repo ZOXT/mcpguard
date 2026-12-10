@@ -68,4 +68,13 @@ All phases complete except D1 (skipped, documented). Final report delivered 2026
 - [x] 6 README top section
 - [x] 7 consistency check: eval numbers all matched; fixed test counts (Win 124/1, Linux container 121/4) and README excerpt
 - [x] 8 clean clone: demo works offline (bash and PowerShell); LLM step skips without key or network
-- [ ] 9 CI on last commit
+- [x] 9 CI run on 30a49f1: success on 3.11 and 3.13, 124 passed, 1 skipped each
+
+## Real-world validation (2026-12-10, measure only)
+
+- [x] 1 five reference servers scanned with --isolate, with and without --llm (docs/real_world/scans/)
+- [x] 2 docs/real_world/SCANS.md: every finding classified
+- [x] 3 mcpguard-real-world: 103 examples (55 benign, 48 malicious), local JSON + LangSmith dataset
+- [x] 4 docs/real_world/EVAL.md: heuristics P 0.814 R 0.7292 FPR 0.1455; combined P 0.8 R 1.0 FPR 0.2182
+- [x] 5 README section, INTERVIEW_NOTES question 11, STUDY_GUIDE entry
+- [ ] 6 demo re-run
