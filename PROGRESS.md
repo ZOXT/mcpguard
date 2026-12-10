@@ -45,8 +45,8 @@ Read this first after a context reset, then docs/DECISIONS_LOG.md and docs/. Nev
 - [~] D1 SKIPPED: image denied (401), no source in repo (D12, targets/external_benchmark/RESULT.md)
 
 ### Phase E: Polish
-- [ ] E1 --html (next)
-- [ ] E2 docs numbers
+- [x] E1 --html: src/mcpguard/html_report.py, tests/test_html_report.py
+- [ ] E2 docs numbers (next)
 - [ ] E3 clean clone test
 - [ ] E4 CI green on final commit
 

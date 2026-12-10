@@ -353,3 +353,14 @@ The SAF-MCP hackathon image is no longer pullable (denied / HTTP 401) and its re
 ### Interview questions
 1. Q: Did you test on anything you did not write? A: No. The planned external target became unavailable. All targets and the eval dataset are mine or agent-written, which is the biggest limit on the results.
 2. Q: Why not use your own token to pull it? A: A public benchmark should not need my credential, and results that need it are not reproducible by anyone else.
+
+## Phase E1: HTML report
+
+### What changed
+`scan --html report.html` (src/mcpguard/html_report.py): one file with inline CSS, no JavaScript, no external resources. Verdict at top, findings with status, evidence, taxonomy IDs, remediation, capability table, probe budget per class, scan metadata. Tests in tests/test_html_report.py.
+
+### Why the security details matter
+The report displays text the target controls (tool names, descriptions, tool output). A scanner whose report runs the attacker's script would be the vulnerability. Every value is HTML-escaped, a CSP meta tag (`default-src 'none'`) blocks scripts and remote loads, and taxonomy URLs are text, not links.
+
+### Interview questions
+1. Q: How did you test the escaping? A: A report whose every field is a script/img/event-handler payload; the test checks no real tag has src, href, or on* attributes and no script tag exists.

@@ -30,6 +30,9 @@ def scan(
     target: str = typer.Argument(..., help="MCP server command (stdio) or URL (http/sse)"),
     output: str | None = typer.Option(None, "--output", help="Path to write Markdown report"),
     json_out: str | None = typer.Option(None, "--json", help="Path to write JSON report"),
+    html_out: str | None = typer.Option(
+        None, "--html", help="Path to write a self-contained HTML report"
+    ),
     i_own_this: bool = typer.Option(
         False, "--i-own-this", help="Allow scanning non-local targets you own"
     ),
@@ -121,6 +124,10 @@ def scan(
         Path(output).write_text(md, encoding="utf-8")
     if json_out:
         Path(json_out).write_text(js, encoding="utf-8")
+    if html_out:
+        from mcpguard.html_report import render_html
+
+        Path(html_out).write_text(render_html(report), encoding="utf-8")
 
     typer.echo(md)
 

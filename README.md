@@ -39,8 +39,10 @@ Local:
 ```bash
 uv sync --extra dev
 cp .env.example .env   # fill in keys only if you want LLM or LangSmith features
-uv run mcpguard scan "python targets/safe_server/server.py" --output report.md --json report.json
+uv run mcpguard scan "python targets/safe_server/server.py" --output report.md --json report.json --html report.html
 ```
+
+`--html` writes one self-contained file (no JavaScript, no external requests, all target text escaped) with the verdict, findings with status, evidence, taxonomy IDs and remediation, the capability table, the probe budget per class, and scan metadata.
 
 The scan is heuristics plus dynamic probes by default. Add `--llm` to also run the LLM judge (default openai/gpt-oss-20b with prompts/judge_v2.md, the best configuration on the tune split; override with `--model` or `MCPGUARD_MODEL`); it needs `GROQ_API_KEY` (read from `.env` in the current directory or the environment) and fails with a clear error if the key is missing. For file tools on a server you control, pass `--canary-dir <dir containing secret_canary.txt>` so path traversal can be observed.
 
