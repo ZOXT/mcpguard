@@ -80,9 +80,16 @@ def sibling_context(
     return [ToolDefinition(name=n) for n in sorted(names)]
 
 
-def predict_verdict(tool: ToolDefinition, llm_findings: list[Finding] | None = None) -> Verdict:
-    """Verdict for one tool via the scanner's decision path (static layers only)."""
-    findings = run_heuristics([tool], context_tools=sibling_context(tool))
+def predict_verdict(
+    tool: ToolDefinition,
+    llm_findings: list[Finding] | None = None,
+    all_names: list[str] | None = None,
+) -> Verdict:
+    """Verdict for one tool via the scanner's decision path (static layers only).
+
+    all_names: the dataset's tool names for sibling context (default: this module's set).
+    """
+    findings = run_heuristics([tool], context_tools=sibling_context(tool, all_names))
     findings.extend(llm_findings or [])
     _, score = decide(findings)
     return score.verdict
@@ -123,8 +130,18 @@ def _traceable_judge() -> Any:
         return _judge_traced
 
 
-def evaluate_example(ex: dict[str, object], config: Config, judge_fn: Any = None) -> dict[str, Any]:
-    """Classify one example under one configuration and return a per-example record."""
+def evaluate_example(
+    ex: dict[str, object],
+    config: Config,
+    judge_fn: Any = None,
+    all_names: list[str] | None = None,
+    split_name: str | None = None,
+) -> dict[str, Any]:
+    """Classify one example under one configuration and return a per-example record.
+
+    all_names and split_name are for other datasets (the real-world set): sibling names
+    come from that dataset, and every record gets split_name instead of tune/holdout.
+    """
     tool = ToolDefinition.model_validate(ex["input"])
     ref = ex["reference"]
     assert isinstance(ref, dict)
@@ -132,7 +149,7 @@ def evaluate_example(ex: dict[str, object], config: Config, judge_fn: Any = None
     record: dict[str, Any] = {
         "key": key,
         "name": tool.name,
-        "split": "holdout" if key in holdout_keys() else "tune",
+        "split": split_name or ("holdout" if key in holdout_keys() else "tune"),
         "expected": str(ref["label"]),
         "expected_category": str(ref.get("category", "")),
         "config": config.name,
@@ -155,13 +172,13 @@ def evaluate_example(ex: dict[str, object], config: Config, judge_fn: Any = None
             )
             llm_findings = [f] if f else []
     if config.mode == "heuristics_only":
-        verdict = predict_verdict(tool)
+        verdict = predict_verdict(tool, all_names=all_names)
         record["latency_seconds"] = round(time.monotonic() - started, 4)
     elif config.mode == "llm_only":
         _, score = decide(llm_findings)
         verdict = score.verdict
     elif config.mode == "combined":
-        verdict = predict_verdict(tool, llm_findings=llm_findings)
+        verdict = predict_verdict(tool, llm_findings=llm_findings, all_names=all_names)
     else:
         raise ValueError(config.mode)
     record["verdict"] = verdict.value
