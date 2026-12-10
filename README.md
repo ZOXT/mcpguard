@@ -224,3 +224,6 @@ LLM calls are cached on disk (`.cache/judge`, keyed on model, prompt version, pr
 - [docs/DESIGN_DECISIONS.md](docs/DESIGN_DECISIONS.md)
 - [docs/INTERVIEW_NOTES.md](docs/INTERVIEW_NOTES.md)
 - [docs/STUDY_GUIDE.md](docs/STUDY_GUIDE.md)
+- [docs/RELATED_WORK.md](docs/RELATED_WORK.md)
+- [docs/DECISIONS_LOG.md](docs/DECISIONS_LOG.md)
+- [docs/eval/RESULTS.md](docs/eval/RESULTS.md)

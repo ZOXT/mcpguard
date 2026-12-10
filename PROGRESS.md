@@ -39,10 +39,10 @@ Read this first after a context reset, then docs/DECISIONS_LOG.md and docs/. Nev
 - [x] C2 --isolate (D9): fs/shell/ssrf targets BLOCK isolated; tests/test_isolate.py
 - [x] C3 finding status (D10), tests/test_status.py
 - [x] C4 capability table (D11), tests/test_capabilities.py
-- [ ] C5 related work (next)
+- [x] C5 related work: docs/RELATED_WORK.md
 
 ### Phase D: External benchmark
-- [ ] D1 SAF-MCP hackathon server
+- [ ] D1 SAF-MCP hackathon server (next)
 
 ### Phase E: Polish
 - [ ] E1 --html

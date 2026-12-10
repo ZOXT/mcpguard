@@ -335,3 +335,12 @@ Reports show a per-tool table (file, network, shell, cross-tool) with observed /
 
 ### Interview questions
 1. Q: Can "-" be trusted? A: No. It means nothing in the definition or our probes indicated the capability. A tool can hide what it does.
+
+## Phase C5: Related work
+
+### What changed
+docs/RELATED_WORK.md covers three projects with source URLs: the SAFE-MCP scanner from the WorkOS Enterprise MCP Hackathon (debrief only, no code found), AgentSafe AI's ToolTrust Scanner (static A to F grading), and the Solo.io 2026 hackathon Secure & Govern winner (Kubernetes governance for MCP).
+
+### Interview questions
+1. Q: How is MCPGuard different from ToolTrust? A: ToolTrust is static and grades definitions. MCPGuard also probes tools with canaries and labels which findings were observed. I have not compared detection quality.
+2. Q: Why not use a gateway instead? A: Different layer. A scanner decides before approval; a gateway enforces at runtime. You want both.
