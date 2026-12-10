@@ -57,3 +57,15 @@ Read this first after a context reset, then docs/DECISIONS_LOG.md and docs/. Nev
 ## Status
 
 All phases complete except D1 (skipped, documented). Final report delivered 2026-12-10.
+
+## Demo hardening (2026-12-10, feature freeze)
+
+- [x] 1 model startup warning; .env.example MCPGUARD_MODEL=openai/gpt-oss-20b
+- [x] 2 AgentSafe citation replaced with Semgrep post (tooltrust-scanner was a different project)
+- [x] 3 scripts/demo.sh, scripts/demo.ps1 (+ scripts/demo_helper.py)
+- [x] 4 docs/demo_backup/ (PowerShell run, all verdicts as expected)
+- [x] 5 docs/images/ screenshots (Playwright via npx)
+- [x] 6 README top section
+- [x] 7 consistency check: eval numbers all matched; fixed test counts (Win 124/1, Linux container 121/4) and README excerpt
+- [x] 8 clean clone: demo works offline (bash and PowerShell); LLM step skips without key or network
+- [ ] 9 CI on last commit
