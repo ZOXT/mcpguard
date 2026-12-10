@@ -75,6 +75,14 @@ powershell -ExecutionPolicy Bypass -File scripts\demo.ps1     # Windows PowerShe
 
 Everything except the last step works offline once `uv sync` has run. The LLM step runs only if `GROQ_API_KEY` is set and the Groq API is reachable; otherwise it prints why it was skipped. Recorded output of a full run is in `docs/demo_backup/`.
 
+### Dashboard
+
+```bash
+uv run mcpguard ui          # opens http://127.0.0.1:8765/
+```
+
+Scan view: pick a demo target or an official server (official servers need Docker and the `mcpguard-realworld` image from `docs/real_world/Dockerfile`), toggle the LLM judge and Docker isolation, and watch the stages, highlighted tool descriptions, probe log, and verdict. Results appear stage by stage, as each stage finishes. Attack playground: paste one tool definition and see whether the heuristics, the LLM judge, or neither flags it; three presets are included. If the LLM is unavailable, the page says so and continues with heuristics. Screenshots: `docs/images/ui_*.png`.
+
 ### Isolated scans (--isolate)
 
 Dynamic probes run the target's code. For servers you did not write, run the target in a locked-down container (Docker required; the image is built on first use):

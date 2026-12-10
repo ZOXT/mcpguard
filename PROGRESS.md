@@ -82,3 +82,10 @@ All phases complete except D1 (skipped, documented). Final report delivered 2026
 ## Final build (2026-12-10, hard stop 16:00 UTC)
 
 - [x] Part 1 dashboard: `mcpguard ui`, scan view (SSE), attack playground, screenshots docs/images/ui_*.png
+- [ ] Part 2 code diff (postmark-mcp): dropped at the hard stop. Unfinished Semgrep rules left uncommitted in rules/mcp/.
+- [ ] Part 3 toxic combinations (GitHub MCP): dropped at the hard stop, not started.
+- [ ] Part 4 audit of installed servers: dropped at the hard stop, not started.
+- [ ] Part 5 agent with and without MCPGuard: dropped at the hard stop, not started.
+- [ ] FINAL README and INTERVIEW_NOTES rewrite: dropped at the hard stop. Only a Dashboard section was added to README.
+- [x] Checks after the stop: CI green on b5c3727; scripts/demo.ps1 passes, all 6 verdicts as expected, LLM step included; dashboard scans and playground work.
+
