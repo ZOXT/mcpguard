@@ -72,8 +72,12 @@ async def _open_session(target: str) -> AsyncIterator[ClientSession]:
                 yield session
         return
 
-    # Treat target as a stdio command.
-    parts = shlex.split(target, posix=False)
+    # Treat target as a stdio command. Under --isolate the command is replaced by the
+    # `docker run` argv registered for this target (see isolate.py).
+    from mcpguard.isolate import STDIO_ARGV_OVERRIDE
+
+    override = (STDIO_ARGV_OVERRIDE.get() or {}).get(target)
+    parts = list(override) if override else shlex.split(target, posix=False)
     if not parts:
         raise MCPConnectionError("Empty stdio command")
     command = parts[0]

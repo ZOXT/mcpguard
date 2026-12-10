@@ -44,6 +44,16 @@ uv run mcpguard scan "python targets/safe_server/server.py" --output report.md -
 
 The scan is heuristics plus dynamic probes by default. Add `--llm` to also run the LLM judge (default openai/gpt-oss-20b with prompts/judge_v2.md, the best configuration on the tune split; override with `--model` or `MCPGUARD_MODEL`); it needs `GROQ_API_KEY` (read from `.env` in the current directory or the environment) and fails with a clear error if the key is missing. For file tools on a server you control, pass `--canary-dir <dir containing secret_canary.txt>` so path traversal can be observed.
 
+### Isolated scans (--isolate)
+
+Dynamic probes run the target's code. For servers you did not write, run the target in a locked-down container (Docker required; the image is built on first use):
+
+```bash
+uv run mcpguard scan "python targets/vulnerable_shell_server/server.py" --isolate
+```
+
+The target gets an internal-only network where the SSRF canary is the only reachable host, a read-only root filesystem with a small tmpfs, CPU, memory, and process limits, no capabilities, and an unprivileged user. Without Docker the scan fails; it never runs the target unisolated. Coverage and limits are in docs/THREAT_MODEL.md.
+
 ### Approval baseline (lockfile)
 
 Pin the tool definitions you reviewed, then detect any change in later scans:

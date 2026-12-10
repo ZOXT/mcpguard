@@ -212,6 +212,8 @@ class ScanMetadata(BaseModel):
     duration_seconds: float | None = None
     langsmith_run_url: str | None = None
     target: str = ""
+    # Isolation settings when the target ran under --isolate; None means it ran on the host.
+    isolation: dict[str, str] | None = None
 
 
 class ScoreSummary(BaseModel):
@@ -256,6 +258,9 @@ class ScanOptions(BaseModel):
     llm_model: str | None = None
     # Path to an approval lockfile (mcpguard approve). Compared with the initial snapshot.
     baseline_path: str | None = None
+    # Run a stdio target in a locked-down Docker container (isolate.py).
+    isolate: bool = False
+    isolate_image: str | None = None
     # Target OS family override for platform-specific probes: "posix" or "windows".
     # None means infer (stdio targets use the host OS; http/sse targets are unknown).
     target_platform: Literal["posix", "windows"] | None = None

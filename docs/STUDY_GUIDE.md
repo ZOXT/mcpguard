@@ -298,3 +298,20 @@ In-scan drift only sees changes that happen during one session. A real rug pull 
 3. Q: How do you know you did not tune on held-out? A: judge_v2 drafts were run with --split tune only; the combined judge is chosen in code by tune F1. The held-out split was committed before tuning. Caveat: I had seen the whole dataset earlier.
 4. Q: How do you handle rate limits? A: Backoff with Retry-After, and a cache so re-runs cost nothing. Failures are recorded as judge_error, never dropped. This run had zero rate-limit retries.
 5. Q: What did the judge-failure bug teach you? A: A fail-open layer must say when it failed. Now the verdict notes carry a warning.
+
+## Phase C2: scan --isolate
+
+### What changed
+New src/mcpguard/isolate.py. `scan --isolate` runs a stdio target as `docker run -i` on a per-scan `--internal` network, with read-only root, tmpfs /tmp, CPU/memory/pids limits, cap-drop ALL, no-new-privileges, user nobody, and the working directory mounted read-only. The SSRF canary runs as a second container on that network. Without Docker the scan errors out; it never runs the target on the host. tests/test_isolate.py checks the properties from inside a real container.
+
+### Why
+Dynamic probing executes the target's code. Scanning an untrusted server on the host is exactly the risk the scanner is meant to reduce.
+
+### Results
+vulnerable_fs_server, vulnerable_shell_server, ssrf_server: BLOCK under --isolate with their dynamic signals.
+
+### Interview questions
+1. Q: Is Docker a real sandbox? A: Not against kernel exploits. It removes network, write access, and privileges for casual or accidental damage. Use a VM for hostile code you expect to escape.
+2. Q: How does SSRF detection work with no network? A: The internal network has one other host, the canary container. A request reaching it is the signal.
+3. Q: What happens if Docker is down? A: The scan fails before starting the target. Tested with a target that would write a marker file.
+4. Q: What can the target still see? A: The working directory, read-only. Do not run it from a directory with secrets.

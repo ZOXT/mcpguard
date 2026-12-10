@@ -36,8 +36,8 @@ Read this first after a context reset, then docs/DECISIONS_LOG.md and docs/. Nev
 
 ### Phase C: Hardening
 - [x] C1 approve / --baseline (D5), tests/test_baseline.py
-- [ ] C2 --isolate (next)
-- [ ] C3 finding status
+- [x] C2 --isolate (D9): fs/shell/ssrf targets BLOCK isolated; tests/test_isolate.py
+- [ ] C3 finding status (next)
 - [ ] C4 capability table
 - [ ] C5 related work
 

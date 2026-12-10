@@ -119,6 +119,10 @@ def render_markdown(report: ScanReport) -> str:
         f"- Duration (s): {meta.duration_seconds if meta.duration_seconds is not None else '-'}"
     )
     lines.append(f"- LangSmith run URL: {meta.langsmith_run_url or '-'}")
+    if meta.isolation:
+        lines.append("- Isolation: Docker (" + "; ".join(meta.isolation.values()) + ")")
+    else:
+        lines.append("- Isolation: none (target ran on the host)")
     lines.append("")
 
     return "\n".join(lines)

@@ -604,13 +604,16 @@ async def probe_tool_with_summary(
     if not probes:
         return results, []
 
-    canary: CanaryServer | None = None
+    canary: Any = None  # CanaryServer, or isolate.DockerCanary under --isolate
     canary_markers = _load_canary_markers(options.canary_dir)
     skipped_no_param: dict[str, int] = {}
     try:
         # Start canary server only if needed.
         if any(p.probe_class == "ssrf" for p in probes):
-            canary = CanaryServer()
+            from mcpguard.isolate import CANARY_FACTORY
+
+            factory = CANARY_FACTORY.get()
+            canary = factory() if factory else CanaryServer()
             canary.start()
 
         started = time.monotonic()
@@ -626,7 +629,7 @@ async def probe_tool_with_summary(
                 continue
             value = probe.value
             if "{port}" in value and "{token}" in value and canary:
-                value = value.format(port=canary.port, token=canary.token)
+                value = canary.url()
 
             request = {"tool": tool.name, "arguments": {param: value}}
             response_text = ""

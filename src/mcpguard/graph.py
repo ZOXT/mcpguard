@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import UTC, datetime
 from typing import Any, TypedDict
+from urllib.parse import urlparse
 
 from langgraph.graph import END, StateGraph
 
@@ -380,6 +381,14 @@ def build_graph() -> Any:
     return graph.compile()
 
 
+def _isolation_meta(opts: ScanOptions) -> dict[str, str] | None:
+    if not opts.isolate:
+        return None
+    from mcpguard.isolate import DEFAULT_IMAGE, isolation_description
+
+    return isolation_description(opts.isolate_image or DEFAULT_IMAGE)
+
+
 async def run_scan(target: str, options: ScanOptions | None = None) -> ScanReport:
     """Run the full scan graph and return a ScanReport."""
     opts = options or ScanOptions()
@@ -395,6 +404,7 @@ async def run_scan(target: str, options: ScanOptions | None = None) -> ScanRepor
         prompt_version=prompt_version,
         target=target,
         started_at=datetime.now(UTC),
+        isolation=_isolation_meta(opts),
     )
     state: ScanState = {
         "target": target,
@@ -405,6 +415,18 @@ async def run_scan(target: str, options: ScanOptions | None = None) -> ScanRepor
         "metadata": meta.model_dump(),
     }
     app = build_graph()
-    final = await app.ainvoke(state)
-    report = ScanReport.model_validate(final["report"])
-    return report
+    if not opts.isolate:
+        final = await app.ainvoke(state)
+        return ScanReport.model_validate(final["report"])
+
+    from mcpguard.isolate import DEFAULT_IMAGE, IsolationError, IsolationSession
+
+    if urlparse(target).scheme in {"http", "https"}:
+        raise IsolationError("--isolate applies to stdio targets only, not URLs")
+    image = opts.isolate_image or DEFAULT_IMAGE
+    # The isolated target runs in a Linux container.
+    if opts.target_platform is None:
+        state["options"] = opts.model_copy(update={"target_platform": "posix"}).model_dump()
+    with IsolationSession(target, image=image):
+        final = await app.ainvoke(state)
+    return ScanReport.model_validate(final["report"])

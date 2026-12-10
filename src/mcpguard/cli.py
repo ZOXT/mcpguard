@@ -50,6 +50,14 @@ def scan(
     model: str | None = typer.Option(
         None, "--model", help="Groq model ID for --llm (default: MCPGUARD_MODEL or built-in)."
     ),
+    isolate: bool = typer.Option(
+        False,
+        "--isolate",
+        help="Run the stdio target in a locked-down Docker container (see THREAT_MODEL.md).",
+    ),
+    isolate_image: str | None = typer.Option(
+        None, "--isolate-image", help="Image with the target's dependencies (for --isolate)."
+    ),
     baseline: str | None = typer.Option(
         None,
         "--baseline",
@@ -85,6 +93,8 @@ def scan(
         use_llm=llm,
         llm_model=model,
         baseline_path=baseline,
+        isolate=isolate,
+        isolate_image=isolate_image,
         output_md=output,
         output_json=json_out,
     )
@@ -96,7 +106,13 @@ def scan(
         except BaselineError as exc:
             typer.echo(f"Error: {exc}", err=True)
             raise typer.Exit(code=2) from exc
-    report = asyncio.run(run_scan(target, opts))
+    from mcpguard.isolate import IsolationError
+
+    try:
+        report = asyncio.run(run_scan(target, opts))
+    except IsolationError as exc:
+        typer.echo(f"Error: {exc}", err=True)
+        raise typer.Exit(code=2) from exc
 
     md = render_markdown(report)
     js = render_json(report)

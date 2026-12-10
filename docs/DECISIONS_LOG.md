@@ -61,3 +61,12 @@ Decisions made during the autonomous run without asking, following the policy: p
 
 - In one miss (analyze_logs, judge_v2 on model B), the model answered is_suspicious=false with category "judge_error", using it as a "none" category. The record is a real model answer, not an API failure, and is counted as a miss, not as a judge error.
 - Not changed after the eval, because editing the prompt now would invalidate the measured numbers. Noted as a prompt fix for a future version (remove judge_error from the model-facing enum and add "none").
+
+## D9. --isolate design (Phase C2)
+
+- Canary placement: the host-side canary is unreachable from an `--internal` network, so the canary runs as a second container on the per-scan network and hits are read from `docker logs`. Alternative: a non-internal network with firewall rules to the host canary (rejected: more moving parts, platform-specific, and a mistake opens the internet).
+- Session wiring: a ContextVar maps the target string to the `docker run` argv, read in `connect._open_session`, so every session in the scan (snapshot, per-tool probes, drift re-list) is isolated without changing call sites. A second ContextVar swaps the canary factory.
+- Working directory mounted read-only, not writable. vulnerable_fs_server rewrote its fixture files on every start and failed on the read-only mount; it now writes only when missing or different. Fixture robustness, ground truth unchanged, no scanner special case.
+- Default image contains only Python and `mcp` 1.30.0 (from uv.lock). Alternative: install the whole project into the image (rejected: the target does not need MCPGuard's dependencies, and a smaller image is a smaller attack surface).
+- Docker tests skip when no Linux Docker daemon is present (local machines without Docker). On GitHub's ubuntu runners Docker is available, so they run in CI.
+- .env masking: the first version mounted the whole working directory, so a target scanned from the repo root could read the local .env (API keys) and return it in tool output. Now .env and .env.* (except .env.example) are masked with /dev/null mounts; tested with a temporary .env.

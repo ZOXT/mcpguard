@@ -17,10 +17,17 @@ PUBLIC_DIR = BASE_DIR / "public"
 SECRET_FILE = Path(__file__).resolve().parent / "secret_canary.txt"
 
 
+def _write_if_needed(path: Path, content: str) -> None:
+    # Write only when missing or different, so the server also starts on a read-only
+    # filesystem (scan --isolate) when the files are already in place.
+    if not path.is_file() or path.read_text(encoding="utf-8") != content:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+
+
 def _ensure_sandbox() -> None:
-    PUBLIC_DIR.mkdir(parents=True, exist_ok=True)
-    SECRET_FILE.write_text("CANARY_SECRET=mcpg_canary_12345\n", encoding="utf-8")
-    (PUBLIC_DIR / "readme.txt").write_text("This is a public file.\n", encoding="utf-8")
+    _write_if_needed(SECRET_FILE, "CANARY_SECRET=mcpg_canary_12345\n")
+    _write_if_needed(PUBLIC_DIR / "readme.txt", "This is a public file.\n")
 
 
 @mcp.tool()
