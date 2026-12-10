@@ -344,3 +344,12 @@ docs/RELATED_WORK.md covers three projects with source URLs: the SAFE-MCP scanne
 ### Interview questions
 1. Q: How is MCPGuard different from ToolTrust? A: ToolTrust is static and grades definitions. MCPGuard also probes tools with canaries and labels which findings were observed. I have not compared detection quality.
 2. Q: Why not use a gateway instead? A: Different layer. A scanner decides before approval; a gateway enforces at runtime. You want both.
+
+## Phase D: External benchmark (not run)
+
+### What happened
+The SAF-MCP hackathon image is no longer pullable (denied / HTTP 401) and its repo has no server source. Documented in targets/external_benchmark/RESULT.md; no numbers claimed.
+
+### Interview questions
+1. Q: Did you test on anything you did not write? A: No. The planned external target became unavailable. All targets and the eval dataset are mine or agent-written, which is the biggest limit on the results.
+2. Q: Why not use your own token to pull it? A: A public benchmark should not need my credential, and results that need it are not reproducible by anyone else.

@@ -42,14 +42,14 @@ Read this first after a context reset, then docs/DECISIONS_LOG.md and docs/. Nev
 - [x] C5 related work: docs/RELATED_WORK.md
 
 ### Phase D: External benchmark
-- [ ] D1 SAF-MCP hackathon server (next)
+- [~] D1 SKIPPED: image denied (401), no source in repo (D12, targets/external_benchmark/RESULT.md)
 
 ### Phase E: Polish
-- [ ] E1 --html
+- [ ] E1 --html (next)
 - [ ] E2 docs numbers
 - [ ] E3 clean clone test
 - [ ] E4 CI green on final commit
 
 ## Skipped / blocked
 
-(none yet)
+- D1 external benchmark: image unavailable (D12).

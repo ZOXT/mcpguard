@@ -82,3 +82,9 @@ Decisions made during the autonomous run without asking, following the policy: p
 
 - Derived from existing evidence only: probe class selection, static capability findings, dynamic signals, and cross-tool reference findings (which now record `referenced_tool`). No new detector.
 - Values are observed / declared / - rather than yes/no, so the table never claims a capability is absent.
+
+## D12. External benchmark skipped: image unavailable (Phase D)
+
+- `docker pull` of ghcr.io/bishnubista/saf-mcp-hackathon:hackathon is denied, the anonymous manifest request returns 401, and the hackathon repo has no server source. Details in targets/external_benchmark/RESULT.md.
+- Decision: document and skip, per the run instructions for a missing external dependency. No results are claimed.
+- Alternatives: log in to ghcr.io with the user's token (rejected: the image is documented as public, the available gh token lacks read:packages, and a benchmark that depends on a personal credential is not reproducible); write a look-alike server (rejected: it would be my guess at the vulnerability, not an external benchmark).

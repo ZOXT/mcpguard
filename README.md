@@ -190,6 +190,10 @@ Earlier numbers. 2026-12-06: precision 0.6562, recall 0.8077, F1 0.7241, accurac
 
 LLM calls are cached on disk (`.cache/judge`, keyed on model, prompt version, prompt text hash, tool definition hash) and retried with exponential backoff on rate limits; a failed call becomes a `judge_error` finding and counts in the judge error rate, never dropped. Each configuration is also a LangSmith experiment on the seeded dataset (see docs/INTERVIEW_NOTES.md, Live demo).
 
+### External benchmark
+
+The planned external benchmark (the SAF-MCP hackathon demo server) could not be run: its container image is no longer pullable (registry denied, HTTP 401) and the repo does not include the server source. See targets/external_benchmark/RESULT.md. There are no external benchmark numbers.
+
 ## Safety rules
 
 - No real exploit payloads. Only harmless canary-based checks.
