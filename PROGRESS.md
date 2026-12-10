@@ -48,8 +48,12 @@ Read this first after a context reset, then docs/DECISIONS_LOG.md and docs/. Nev
 - [x] E1 --html: src/mcpguard/html_report.py, tests/test_html_report.py
 - [x] E2 docs: Windows 9/9 (Py3.13), Linux 9/9 (Py3.11 Docker); tests Win 123 passed 1 skipped, Linux container 120 passed 4 skipped
 - [x] E3 clean clone: quick start, tests (123/1), baseline, isolate all work; fixed .env.example tracing default (D13)
-- [ ] E4 CI green on final commit (next)
+- [x] E4 CI run 48493224265 on 66a2e8c: success on 3.11 and 3.13, 123 passed, 1 skipped each (Docker isolation tests ran)
 
 ## Skipped / blocked
 
 - D1 external benchmark: image unavailable (D12).
+
+## Status
+
+All phases complete except D1 (skipped, documented). Final report delivered 2026-12-10.
