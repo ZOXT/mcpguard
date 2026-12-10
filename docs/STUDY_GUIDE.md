@@ -343,10 +343,10 @@ Reports show a per-tool table (file, network, shell, cross-tool) with observed /
 ## Phase C5: Related work
 
 ### What changed
-docs/RELATED_WORK.md covers three projects with source URLs: the SAFE-MCP scanner from the WorkOS Enterprise MCP Hackathon (debrief only, no code found), AgentSafe AI's ToolTrust Scanner (static A to F grading), and the Solo.io 2026 hackathon Secure & Govern winner (Kubernetes governance for MCP).
+docs/RELATED_WORK.md covers three projects with source URLs: the SAFE-MCP scanner from the WorkOS Enterprise MCP Hackathon (debrief only, no code found), AgentSafe as described in Semgrep's hackathon post (Vanta posture check plus Semgrep on the server's source; corrected on 2026-12-10, an earlier version wrongly cited AgentSafe-AI/tooltrust-scanner), and the Solo.io 2026 hackathon Secure & Govern winner (Kubernetes governance for MCP).
 
 ### Interview questions
-1. Q: How is MCPGuard different from ToolTrust? A: ToolTrust is static and grades definitions. MCPGuard also probes tools with canaries and labels which findings were observed. I have not compared detection quality.
+1. Q: How is MCPGuard different from AgentSafe? A: Per Semgrep's write-up, AgentSafe scans the server's source code with Semgrep and checks the vendor with Vanta. MCPGuard needs no source: it inspects the live tool definitions and probes the tools. I have not run AgentSafe.
 2. Q: Why not use a gateway instead? A: Different layer. A scanner decides before approval; a gateway enforces at runtime. You want both.
 
 ## Phase D: External benchmark (not run)
