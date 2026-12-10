@@ -53,3 +53,17 @@ def test_eval_llm_without_key_fails_clearly() -> None:
 
     with pytest.raises(SystemExit, match="requires GROQ_API_KEY"):
         main(["--llm"])
+
+
+def test_model_warning_listed_unlisted_and_unreachable() -> None:
+    from mcpguard.config import model_warning
+
+    assert model_warning("openai/gpt-oss-20b", fetch=lambda: ["openai/gpt-oss-20b"]) is None
+    w = model_warning("llama-3.3-70b-versatile", fetch=lambda: ["openai/gpt-oss-20b"])
+    assert w and "not in the Groq models list" in w
+
+    def offline() -> list[str]:
+        raise OSError("no network")
+
+    w2 = model_warning("openai/gpt-oss-20b", fetch=offline)
+    assert w2 and "could not verify" in w2

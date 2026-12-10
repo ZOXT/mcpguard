@@ -88,6 +88,12 @@ def scan(
         except LLMConfigError as exc:
             typer.echo(f"Error: {exc}", err=True)
             raise typer.Exit(code=2) from exc
+        from mcpguard.config import model_warning
+        from mcpguard.judge import resolve_model
+
+        warning = model_warning(resolve_model(model))
+        if warning:
+            typer.echo(warning, err=True)
     opts = ScanOptions(
         i_own_this=i_own_this,
         max_calls_per_tool=max_calls,

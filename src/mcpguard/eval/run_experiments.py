@@ -335,6 +335,13 @@ def main(argv: list[str] | None = None) -> None:
             require_groq_key("eval --llm")
         except LLMConfigError as exc:
             raise SystemExit(f"Error: {exc}") from exc
+        from mcpguard.config import model_warning
+
+        for c in default_configs():
+            if c.model:
+                w = model_warning(c.model)
+                if w:
+                    print(w)
     if args.langsmith and not os.environ.get("LANGSMITH_API_KEY"):
         raise SystemExit("Error: --langsmith needs LANGSMITH_API_KEY (see .env.example).")
 
