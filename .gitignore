@@ -11,7 +11,8 @@ build/
 .venv/
 venv/
 
-# Tool caches
+# Tool caches (includes the LLM judge response cache)
+.cache/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/

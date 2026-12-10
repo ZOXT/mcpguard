@@ -14,7 +14,7 @@ from mcpguard.connect import connect_and_snapshot
 from mcpguard.decision import decide
 from mcpguard.detectors.heuristics import run_heuristics
 from mcpguard.drift import detect_drift
-from mcpguard.judge import DEFAULT_MODEL, judge_result_to_finding, judge_tool
+from mcpguard.judge import judge_result_to_finding, judge_tool, resolve_model
 from mcpguard.models import (
     Finding,
     FindingCategory,
@@ -81,7 +81,7 @@ async def static_analysis_node(state: ScanState) -> ScanState:
     findings.extend(run_heuristics(snapshot.tools))
 
     # Layer B: LLM judge, only when explicitly requested (ScanOptions.use_llm / --llm).
-    model = os.environ.get("MCPGUARD_MODEL")
+    model = resolve_model(_opts(state).llm_model)
     prompt_version = os.environ.get("MCPGUARD_PROMPT_VERSION", "judge_v1")
     if _opts(state).use_llm:
         require_groq_key("LLM judge (--llm)")
@@ -365,7 +365,7 @@ async def run_scan(target: str, options: ScanOptions | None = None) -> ScanRepor
         # Fail before connecting to the target, with a clear message.
         require_groq_key("LLM judge (--llm)")
     # Model and prompt are recorded only when the LLM layer actually runs.
-    model = os.environ.get("MCPGUARD_MODEL", DEFAULT_MODEL) if opts.use_llm else None
+    model = resolve_model(opts.llm_model) if opts.use_llm else None
     prompt_version = os.environ.get("MCPGUARD_PROMPT_VERSION", "judge_v1") if opts.use_llm else None
     meta = ScanMetadata(
         mcpguard_version=__version__,

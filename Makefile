@@ -19,7 +19,7 @@ seed:
 	uv run python -m mcpguard.eval.seed_dataset
 
 eval:
-	uv run python -m mcpguard.eval.run_experiments --llm
+	uv run python -m mcpguard.eval.run_experiments --llm --langsmith
 
 eval-heuristics:
 	uv run python -m mcpguard.eval.run_experiments

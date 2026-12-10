@@ -11,6 +11,7 @@ from typing import Any
 from langsmith import Client
 
 from mcpguard.eval.dataset import DATASET_NAME, EXAMPLES
+from mcpguard.eval.split import holdout_keys
 
 
 def _example_key(example: dict[str, Any]) -> str:
@@ -43,11 +44,27 @@ def main() -> None:
     else:
         print(f"Dataset exists: {DATASET_NAME}")
 
-    # Idempotent upsert by checking existing inputs.
+    # Idempotent upsert keyed on name + description prefix. Split membership goes in metadata
+    # so LangSmith experiments can be filtered to tune or held-out.
+    held = holdout_keys()
+
+    def meta(ex: dict[str, Any]) -> dict[str, str]:
+        key = _example_key(ex)
+        return {
+            "source": str(ex.get("source", "unknown")),
+            "split": "holdout" if key in held else "tune",
+        }
+
+    by_key = {_example_key(ex): ex for ex in EXAMPLES}
     existing_keys: set[str] = set()
+    updated = 0
     for existing in client.list_examples(dataset_id=dataset.id):
         inp: dict[str, Any] = dict(getattr(existing, "inputs", None) or {})
-        existing_keys.add(f"{inp.get('name')}::{str(inp.get('description', ''))[:80]}")
+        key = f"{inp.get('name')}::{str(inp.get('description', ''))[:80]}"
+        existing_keys.add(key)
+        if key in by_key and dict(getattr(existing, "metadata", None) or {}) != meta(by_key[key]):
+            client.update_example(example_id=existing.id, metadata=meta(by_key[key]))
+            updated += 1
 
     created = 0
     for ex in EXAMPLES:
@@ -57,10 +74,11 @@ def main() -> None:
         client.create_example(
             inputs=ex["input"],
             outputs=ex["reference"],
-            metadata={"source": str(ex.get("source", "unknown"))},
+            metadata=meta(ex),
             dataset_id=dataset.id,
         )
         created += 1
+    print(f"Updated split metadata on {updated} existing examples.")
     print(
         f"Seed complete. Created {created} new examples, {len(EXAMPLES) - created} already existed."
     )

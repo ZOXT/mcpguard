@@ -47,6 +47,9 @@ def scan(
     llm: bool = typer.Option(
         False, "--llm", help="Also run the LLM judge (requires GROQ_API_KEY)."
     ),
+    model: str | None = typer.Option(
+        None, "--model", help="Groq model ID for --llm (default: MCPGUARD_MODEL or built-in)."
+    ),
     target_platform: str | None = typer.Option(
         None,
         "--target-platform",
@@ -75,6 +78,7 @@ def scan(
         canary_dir=canary_dir,
         target_platform=target_platform,  # type: ignore[arg-type]
         use_llm=llm,
+        llm_model=model,
         output_md=output,
         output_json=json_out,
     )
