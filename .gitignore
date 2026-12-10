@@ -31,3 +31,7 @@ flags/
 .claude/settings.local.json
 *.log
 .DS_Store
+
+# Demo script outputs (the committed copy lives in docs/demo_backup/)
+/demo_output/
+/mcpguard.lock
