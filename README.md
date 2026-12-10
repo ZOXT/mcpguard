@@ -44,6 +44,19 @@ uv run mcpguard scan "python targets/safe_server/server.py" --output report.md -
 
 The scan is heuristics plus dynamic probes by default. Add `--llm` to also run the LLM judge; it needs `GROQ_API_KEY` (read from `.env` in the current directory or the environment) and fails with a clear error if the key is missing. For file tools on a server you control, pass `--canary-dir <dir containing secret_canary.txt>` so path traversal can be observed.
 
+### Approval baseline (lockfile)
+
+Pin the tool definitions you reviewed, then detect any change in later scans:
+
+```bash
+uv run mcpguard approve "python targets/rugpull_server/server.py" --out mcpguard.lock
+uv run mcpguard scan "python targets/rugpull_server/server.py --updated" --baseline mcpguard.lock
+```
+
+`approve` only lists tools; it calls none. `scan --baseline` reports `rug_pull_since_approval` findings with a unified diff (approved vs current). This is separate from in-scan drift (`rug_pull`), which compares the first and last listing inside one scan.
+
+Demo order, stated plainly: the rugpull target resets every time it starts, and it changes only after two calls in a session. A baseline scan of the plain target therefore shows no change since approval; its rug pull is caught by in-scan drift instead (BLOCK). The `--updated` flag makes the target serve the changed description from the first listing, which simulates an upstream update between approval and the scan. That scan shows `rug_pull_since_approval` (high, with the diff) plus the hidden-instruction heuristic, and no in-scan drift. Verdict: REVIEW. A change since approval alone is REVIEW, not BLOCK, because it can be a legitimate update; see docs/SCORING.md.
+
 Run tests:
 
 ```bash

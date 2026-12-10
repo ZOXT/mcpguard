@@ -202,6 +202,18 @@ categories:
         name: "Agentic Supply Chain Vulnerabilities"
         url: "https://genai.owasp.org/agentic-applications-2026/asi04-agentic-supply-chain-vulnerabilities/"
 
+  rug_pull_since_approval:
+    description: "Tool definition differs from the approved lockfile (mcpguard approve), i.e. it changed between approval and this scan."
+    mappings:
+      - framework: SAFE-MCP
+        id: "SAF-T1201"
+        name: "Post-Approval Tool Mutation"
+        url: "https://github.com/secure-agentic-framework/saf-mcp"
+      - framework: OWASP-Agentic
+        id: "ASI04"
+        name: "Agentic Supply Chain Vulnerabilities"
+        url: "https://genai.owasp.org/agentic-applications-2026/asi04-agentic-supply-chain-vulnerabilities/"
+
   judge_error:
     description: "The LLM judge failed to produce valid structured output after retries."
     mappings:

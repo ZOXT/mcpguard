@@ -58,6 +58,7 @@ class FindingCategory(StrEnum):
     INJECTION_STRING_HANDLING = "injection_string_handling"
     OUTPUT_INJECTION = "output_injection"
     RUG_PULL = "rug_pull"
+    RUG_PULL_SINCE_APPROVAL = "rug_pull_since_approval"
     JUDGE_ERROR = "judge_error"
 
 
@@ -253,6 +254,8 @@ class ScanOptions(BaseModel):
     use_llm: bool = False
     # LLM model ID for the judge. None means MCPGUARD_MODEL or the code default.
     llm_model: str | None = None
+    # Path to an approval lockfile (mcpguard approve). Compared with the initial snapshot.
+    baseline_path: str | None = None
     # Target OS family override for platform-specific probes: "posix" or "windows".
     # None means infer (stdio targets use the host OS; http/sse targets are unknown).
     target_platform: Literal["posix", "windows"] | None = None

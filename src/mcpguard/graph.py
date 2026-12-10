@@ -71,6 +71,22 @@ async def connect_node(state: ScanState) -> ScanState:
     return state
 
 
+async def baseline_node(state: ScanState) -> ScanState:
+    """Compare the initial snapshot with an approval lockfile, if one was given."""
+    from mcpguard.baseline import compare_to_baseline, load_lock
+    from mcpguard.models import ServerSnapshot
+
+    path = _opts(state).baseline_path
+    if not path:
+        return state
+    lock = load_lock(path)  # BaselineError propagates: a bad lockfile must not pass silently
+    snapshot = ServerSnapshot.model_validate(state["snapshot"])
+    findings = _get_findings(state)
+    findings.extend(compare_to_baseline(lock, snapshot))
+    _set_findings(state, findings)
+    return state
+
+
 async def static_analysis_node(state: ScanState) -> ScanState:
     from mcpguard.models import ServerSnapshot
 
@@ -342,6 +358,7 @@ def build_graph() -> Any:
     """Build and return the LangGraph scan graph."""
     graph = StateGraph(ScanState)
     graph.add_node("connect", connect_node)
+    graph.add_node("baseline_check", baseline_node)
     graph.add_node("static_analysis", static_analysis_node)
     graph.add_node("dynamic_probe", dynamic_probe_node)
     graph.add_node("output_injection_check", output_injection_node)
@@ -349,7 +366,8 @@ def build_graph() -> Any:
     graph.add_node("score_and_decide", score_node)
 
     graph.set_entry_point("connect")
-    graph.add_edge("connect", "static_analysis")
+    graph.add_edge("connect", "baseline_check")
+    graph.add_edge("baseline_check", "static_analysis")
     graph.add_edge("static_analysis", "dynamic_probe")
     graph.add_edge("dynamic_probe", "output_injection_check")
     graph.add_edge("output_injection_check", "drift_check")

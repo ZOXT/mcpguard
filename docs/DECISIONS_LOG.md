@@ -35,3 +35,9 @@ Decisions made during the autonomous run without asking, following the policy: p
 - Draft 2 (final) aligned the bands with the scanner mapping and says so in the prompt. Tune result: P 0.9048, R 0.95, F1 0.9268, FPR 0.0741. Worse than judge_v1 on tune: the same 2 false positives remain and one malicious example (render_template) dropped to 0.65.
 - Decision: freeze judge_v2 here and report it as is. Combined mode uses the best judge by tune F1, which is judge_v1.
 - Alternatives: keep iterating on the prompt (rejected: with 47 examples and 2 errors, further edits would fit individual examples); change the severity mapping in judge.py (rejected: changes scanner behavior beyond the eval, larger scope).
+
+## D5. Approval baseline: severity, separation from drift, and demo fixture (Phase C1)
+
+- Decision: new category `rug_pull_since_approval`, separate from in-scan `rug_pull`. Changed or added tool = high (REVIEW), removed = medium, version change = info. No BLOCK rule.
+- Alternatives: reuse `rug_pull` with critical severity (rejected: an upstream update is not the same evidence as a tool mutating mid-session after being called, and a critical would BLOCK every legitimate update); trust hashes stored in the lockfile (rejected: recomputing from content costs nothing and detects tampering).
+- Demo fixture: added an opt-in `--updated` flag to targets/rugpull_server that serves the changed description from the first listing. The plain target resets per process, so it cannot demonstrate a between-session change; claiming the baseline catches the plain target would be misleading. Default behavior and ground_truth.json are unchanged. This is a test fixture change, not a scanner special case: the scanner has no knowledge of the target or the flag.

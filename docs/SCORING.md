@@ -104,3 +104,16 @@ Multiple hidden-instruction heuristic matches on the same tool are grouped into 
 ## Broad-permission matching ignores other tools' names
 
 The broad-permission detector blanks snake_case identifiers in the description that are not the tool's own name before matching. "Call list_files first to get the file ID" names another tool; it does not mean this tool has file-system access. Added 2026-12-10 as tuning rule 2 (see README, Tuning and held-out split).
+
+## Approval baseline findings (rug_pull_since_approval)
+
+`scan --baseline mcpguard.lock` compares the scan's first tool listing with the lockfile written by `mcpguard approve`. Hashes in the lockfile are recomputed from the stored definitions on load; a mismatch (a hand-edited or corrupted lockfile) is an error, not a pass.
+
+| Event | Severity | Confidence |
+|---|---|---|
+| Tool definition changed (description or schema) | high | 0.99 |
+| Tool added since approval | high | 0.95 |
+| Approved tool removed | medium | 0.9 |
+| Server version differs | info | 0.99 |
+
+A single high finding is REVIEW under the existing rules. There is no BLOCK rule for this category: a change since approval is certain but can be a legitimate update. If the new text is malicious, the static layer analyzes it like any other definition and can BLOCK through its own rules. In-scan drift (`rug_pull`, critical) is different: a server that changes its tools in the middle of a session after being called has no benign explanation in this threat model, so it blocks.

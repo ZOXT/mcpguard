@@ -50,6 +50,11 @@ def scan(
     model: str | None = typer.Option(
         None, "--model", help="Groq model ID for --llm (default: MCPGUARD_MODEL or built-in)."
     ),
+    baseline: str | None = typer.Option(
+        None,
+        "--baseline",
+        help="Approval lockfile from `mcpguard approve`; report changes since approval.",
+    ),
     target_platform: str | None = typer.Option(
         None,
         "--target-platform",
@@ -79,9 +84,18 @@ def scan(
         target_platform=target_platform,  # type: ignore[arg-type]
         use_llm=llm,
         llm_model=model,
+        baseline_path=baseline,
         output_md=output,
         output_json=json_out,
     )
+    if baseline:
+        from mcpguard.baseline import BaselineError, load_lock
+
+        try:
+            load_lock(baseline)  # validate before connecting to the target
+        except BaselineError as exc:
+            typer.echo(f"Error: {exc}", err=True)
+            raise typer.Exit(code=2) from exc
     report = asyncio.run(run_scan(target, opts))
 
     md = render_markdown(report)
@@ -98,6 +112,28 @@ def scan(
         threshold = Verdict(fail_on.lower())
         if _verdict_rank(report.score.verdict) >= _verdict_rank(threshold):
             raise typer.Exit(code=2)
+
+
+@app.command()
+def approve(
+    target: str = typer.Argument(..., help="MCP server command (stdio) or URL (http/sse)"),
+    out: str = typer.Option("mcpguard.lock", "--out", help="Lockfile path to write"),
+) -> None:
+    """Record the server's current tool definitions as the approved baseline.
+
+    Only lists tools; no tool is called. Review a scan report before approving.
+    """
+    from mcpguard.baseline import create_lock, write_lock
+    from mcpguard.connect import connect_and_snapshot
+
+    snapshot = asyncio.run(connect_and_snapshot(target))
+    lock = create_lock(snapshot, target)
+    write_lock(lock, out)
+    typer.echo(
+        f"Approved {len(lock['tools'])} tool(s) from server "
+        f"{snapshot.server_name or '-'} {snapshot.server_version or ''}".rstrip()
+        + f". Lockfile written to {out}."
+    )
 
 
 @app.command("eval")

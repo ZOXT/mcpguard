@@ -259,3 +259,21 @@ A first guess (missing py.typed) changed the error message but not the cause. Re
 ### Interview questions
 1. Q: Why did local checks pass while CI failed? A: The file existed only in my working tree; git ignored it. Local green does not prove the repo is complete, which is why there is a clean-clone test.
 2. Q: How did you find it? A: Compared file counts between CI and local mypy output, then checked `git status --ignored`.
+
+## Phase C1: Approval baseline (mcpguard approve, scan --baseline)
+
+### What changed
+`mcpguard approve <target> --out mcpguard.lock` writes server name, version, and every tool's name, description, schema, and hash. `scan --baseline mcpguard.lock` compares the scan's first listing to it and emits `rug_pull_since_approval` findings with a diff. New module src/mcpguard/baseline.py, new graph node baseline_check after connect, 8 tests in tests/test_baseline.py (unit plus one end-to-end on the rugpull target).
+
+### Why
+In-scan drift only sees changes that happen during one session. A real rug pull usually happens later: the user approves a server, and an update changes the tool text. Pinning definitions at approval is the standard defense (the same idea as a dependency lockfile).
+
+### Design choices
+- Changed since approval is REVIEW, not BLOCK: it can be a legitimate update. Malicious new text still hits the static rules.
+- Lockfile hashes are recomputed on load, so a hand-edited lockfile is rejected.
+- Approve only lists tools; it never calls them.
+
+### Interview questions
+1. Q: How is this different from drift detection? A: Drift compares two listings inside one scan; the baseline compares against what a human approved earlier. They catch different timing.
+2. Q: Why not block any change? A: Updates are normal. A change forces re-review; malicious content is judged on its own.
+3. Q: Can an attacker defeat it? A: Yes, by behaving the same in tool definitions and changing only server behavior, or by serving different definitions to different clients. The baseline covers definition text, not behavior.
