@@ -28,8 +28,8 @@ from mcpguard.eval.dataset import DATASET_NAME, EXAMPLES
 from mcpguard.eval.evaluators import compute_metrics
 from mcpguard.eval.split import example_key, holdout_keys, select_split
 from mcpguard.judge import (
-    DEFAULT_MODEL,
-    SECOND_MODEL,
+    LARGE_MODEL,
+    SMALL_MODEL,
     judge_result_to_finding,
     judge_tool_detailed,
 )
@@ -53,8 +53,8 @@ class Config:
 
 
 def default_configs() -> list[Config]:
-    model_a = os.environ.get("MCPGUARD_EVAL_MODEL_A", DEFAULT_MODEL)
-    model_b = os.environ.get("MCPGUARD_EVAL_MODEL_B", SECOND_MODEL)
+    model_a = os.environ.get("MCPGUARD_EVAL_MODEL_A", LARGE_MODEL)
+    model_b = os.environ.get("MCPGUARD_EVAL_MODEL_B", SMALL_MODEL)
     return [
         Config("heuristics_only", "heuristics_only"),
         Config("llm_only_judge_v1_A", "llm_only", model_a, "judge_v1"),

@@ -284,6 +284,13 @@ def score_findings(findings: list[Finding]) -> ScoreSummary:
             "but not used for blocking."
         )
 
+    judge_errors = [f for f in findings if f.category == FindingCategory.JUDGE_ERROR]
+    if judge_errors:
+        notes.append(
+            f"WARNING: LLM judge failed on {len(judge_errors)} tool(s); the verdict for those "
+            "tools rests on heuristics and probes only. See the judge_error findings."
+        )
+
     total_score = sum(SEVERITY_WEIGHTS[f.severity] for f in findings)
     notes.append(f"Total weighted score: {total_score}.")
 

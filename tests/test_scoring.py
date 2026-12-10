@@ -63,3 +63,22 @@ def test_output_injection_never_blocks_by_itself() -> None:
 def test_low_confidence_output_injection_does_not_review() -> None:
     f = _finding(Severity.MEDIUM, 0.5, FindingCategory.OUTPUT_INJECTION)
     assert score_findings([f]).verdict.value == "allow"
+
+
+def test_judge_errors_produce_a_warning_note() -> None:
+    from mcpguard.models import Finding, FindingCategory, FindingSource, Severity
+    from mcpguard.scoring import score_findings
+
+    f = Finding(
+        id="JERR-x",
+        title="judge failed",
+        category=FindingCategory.JUDGE_ERROR,
+        severity=Severity.INFO,
+        confidence=0.5,
+        evidence="404 model not found",
+        source=FindingSource.LLM,
+        tool_name="x",
+        remediation="-",
+    )
+    summary = score_findings([f])
+    assert any("LLM judge failed on 1 tool" in n for n in summary.scoring_notes)

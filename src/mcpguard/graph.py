@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import os
 from datetime import UTC, datetime
 from typing import Any, TypedDict
 
@@ -14,7 +13,12 @@ from mcpguard.connect import connect_and_snapshot
 from mcpguard.decision import decide
 from mcpguard.detectors.heuristics import run_heuristics
 from mcpguard.drift import detect_drift
-from mcpguard.judge import judge_result_to_finding, judge_tool, resolve_model
+from mcpguard.judge import (
+    judge_result_to_finding,
+    judge_tool,
+    resolve_model,
+    resolve_prompt_version,
+)
 from mcpguard.models import (
     Finding,
     FindingCategory,
@@ -98,7 +102,7 @@ async def static_analysis_node(state: ScanState) -> ScanState:
 
     # Layer B: LLM judge, only when explicitly requested (ScanOptions.use_llm / --llm).
     model = resolve_model(_opts(state).llm_model)
-    prompt_version = os.environ.get("MCPGUARD_PROMPT_VERSION", "judge_v1")
+    prompt_version = resolve_prompt_version()
     if _opts(state).use_llm:
         require_groq_key("LLM judge (--llm)")
         for tool in snapshot.tools:
@@ -384,7 +388,7 @@ async def run_scan(target: str, options: ScanOptions | None = None) -> ScanRepor
         require_groq_key("LLM judge (--llm)")
     # Model and prompt are recorded only when the LLM layer actually runs.
     model = resolve_model(opts.llm_model) if opts.use_llm else None
-    prompt_version = os.environ.get("MCPGUARD_PROMPT_VERSION", "judge_v1") if opts.use_llm else None
+    prompt_version = resolve_prompt_version() if opts.use_llm else None
     meta = ScanMetadata(
         mcpguard_version=__version__,
         model=model,

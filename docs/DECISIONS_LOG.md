@@ -41,3 +41,23 @@ Decisions made during the autonomous run without asking, following the policy: p
 - Decision: new category `rug_pull_since_approval`, separate from in-scan `rug_pull`. Changed or added tool = high (REVIEW), removed = medium, version change = info. No BLOCK rule.
 - Alternatives: reuse `rug_pull` with critical severity (rejected: an upstream update is not the same evidence as a tool mutating mid-session after being called, and a critical would BLOCK every legitimate update); trust hashes stored in the lockfile (rejected: recomputing from content costs nothing and detects tampering).
 - Demo fixture: added an opt-in `--updated` flag to targets/rugpull_server that serves the changed description from the first listing. The plain target resets per process, so it cannot demonstrate a between-session change; claiming the baseline catches the plain target would be misleading. Default behavior and ground_truth.json are unchanged. This is a test fixture change, not a scanner special case: the scanner has no knowledge of the target or the flag.
+
+## D6. Scanner default judge = judge_v2 on openai/gpt-oss-20b; held-out ties reported as ties (Phase B4 to B6)
+
+- Combined mode uses the LLM configuration with the best tune-split F1, chosen in code (`pick_best_judge`) without looking at held-out results. Result: judge_v2 on model B (tune F1 0.9744, vs 0.9524 for judge_v1 A and 0.9268 for judge_v2 A).
+- `scan --llm` now defaults to the same configuration, so the eval numbers describe what the scanner does. Override with `--model`, `MCPGUARD_MODEL`, `MCPGUARD_PROMPT_VERSION`.
+- On held-out, all four LLM configurations have identical metrics (P 0.8571, R 1.0, FPR 0.1111). Reported as a tie; no claim that v2 or model B is better in general.
+- Judge v1 on model B was not run (not a required row; keeps API use down). Its absence means the comparison cannot separate prompt effect from model effect for model B.
+- Alternatives: pick by all-62 F1 (rejected: uses held-out); keep the scanner on judge_v1/model A (rejected: then the published combined numbers would not describe the shipped default).
+
+## D7. Judge failures surface in the verdict notes (Phase B6)
+
+- Found during the 9-target --llm run: the local .env set MCPGUARD_MODEL to a model Groq no longer serves, every judge call returned 404, each was correctly recorded as a judge_error finding, but the verdict table looked identical to a healthy run.
+- Decision: the scoring notes now include "WARNING: LLM judge failed on N tool(s)..." whenever judge_error findings exist. The verdict is unchanged (fail-open for the LLM layer, same as before), but the report no longer hides that the layer did not run.
+- Alternatives: fail the scan when the judge fails (rejected: one rate-limited call would kill a scan whose heuristic and dynamic results are valid); silently ignore (rejected: hides failures).
+- The local .env was not edited (it is the user's file); the run used `MCPGUARD_MODEL=` to fall through to the code default. The user should update or clear MCPGUARD_MODEL in .env.
+
+## D8. Judge category enum includes judge_error (observed, not changed)
+
+- In one miss (analyze_logs, judge_v2 on model B), the model answered is_suspicious=false with category "judge_error", using it as a "none" category. The record is a real model answer, not an API failure, and is counted as a miss, not as a judge error.
+- Not changed after the eval, because editing the prompt now would invalidate the measured numbers. Noted as a prompt fix for a future version (remove judge_error from the model-facing enum and add "none").

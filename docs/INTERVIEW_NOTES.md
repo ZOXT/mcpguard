@@ -25,6 +25,38 @@ MCPGuard scans MCP servers before an agent uses them. It snapshots tools, detect
 6. Show taxonomy: `uv run mcpguard taxonomy`
 7. Show eval: `uv run python -m mcpguard.eval.run_experiments`
 
+## Live demo (LangSmith)
+
+What exists (checked through the LangSmith API on 2026-12-10, not by clicking through the UI):
+
+- Tracing project: `mcpguard` (set by `LANGSMITH_PROJECT`). Every `mcpguard scan` with `LANGSMITH_TRACING=true` produces one `LangGraph` trace with a child run per node (connect, baseline_check, static_analysis, dynamic_probe, output_injection_check, drift_check, score_and_decide). 45 such traces were present after the 9-target runs.
+- Dataset: `mcpguard-tool-defs`, 62 examples. Each example's metadata has `split` = `tune` (47) or `holdout` (15) and `source`.
+- Experiments on that dataset, 62 runs each, from `make eval` on 2026-12-10:
+  - `heuristics_only-0e53f133`
+  - `llm_only_judge_v1_A-b0c76ef5`
+  - `llm_only_judge_v2_A-436b4cf5`
+  - `llm_only_judge_v2_B-496e3988`
+  - `combined_heuristics+judge_v2_B-2525ec17`
+  Each run's outputs hold the predicted label, verdict, and the judge's JSON; LLM runs have a `mcpguard_judge` child run. Feedback keys: `correct` (1 if predicted label matches the reference) and `judge_error`.
+
+Clicks to open the comparison view (written from LangSmith's current layout; verify once before an interview):
+
+1. Go to https://smith.langchain.com and sign in.
+2. Left sidebar: **Datasets & Experiments**.
+3. Click the dataset **mcpguard-tool-defs**. The **Experiments** tab lists the five experiments above with their average `correct` score.
+4. Tick the checkboxes for `heuristics_only-0e53f133` and `combined_heuristics+judge_v2_B-2525ec17` (or any two to five experiments).
+5. Click **Compare**. Rows are examples, columns are experiments; cells show each output and the `correct` score.
+6. To see only held-out rows: open the filter control in the comparison view and filter on example metadata `split` = `holdout`.
+7. To show a trace: from **Tracing Projects** open `mcpguard`, pick a `LangGraph` run, and expand static_analysis / dynamic_probe.
+
+Live commands for the same story:
+
+```bash
+uv run python -m mcpguard.eval.run_experiments --llm --langsmith   # make eval; cached calls, about a minute
+uv run python scripts/eval_report.py                               # regenerates docs/eval/RESULTS.md
+uv run mcpguard scan "python targets/poisoned_server/server.py" --llm
+```
+
 ## 10 likely interview questions (honest answers)
 
 1. **What problem does this solve?**

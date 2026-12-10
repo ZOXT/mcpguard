@@ -23,18 +23,20 @@ Read this first after a context reset, then docs/DECISIONS_LOG.md and docs/. Nev
 - [x] A2 CI badge in README
 
 ### Phase B: LLM eval and LangSmith
-- [ ] B1 Groq model IDs from API (in progress)
-- [ ] B2 caching + backoff
-- [ ] B3 judge_v2 from tune split only
-- [ ] B4 seed + eval (tune / held-out / all)
-- [ ] B5 misses caught by LLM; benign flagged by LLM
-- [ ] B6 9 targets with --llm
-- [ ] B7 LangSmith confirmation + Live demo notes
-- [ ] B8 README statement on combined vs heuristics
+- [x] B1 models from Groq API: openai/gpt-oss-120b (A), openai/gpt-oss-20b (B) (D2)
+- [x] B2 cache + backoff (D3), tests/test_judge.py
+- [x] B3 judge_v2 from tune only, 2 drafts, frozen (D4)
+- [x] B4 seed (62 examples, split metadata) + eval; results docs/eval/results.json, RESULTS.md
+- [x] B5 misses/benign analysis in RESULTS.md and README
+- [x] B6 9 targets with --llm: no verdict change; judge-failure warning note added (D7)
+- [x] B7 LangSmith: 5 experiments x 62 runs, 45 LangGraph traces; Live demo in INTERVIEW_NOTES
+- [x] B8 README states combined vs heuristics plainly
+- Numbers (all 62): heuristics P1.0 R0.5769 F1 0.7317 FPR0; combined(v2,B) P0.9615 R0.9615 F1 0.9615 FPR0.0278. Held-out: heuristics R0.6667; all LLM configs P0.8571 R1.0 FPR0.1111.
+- Note for user: local .env MCPGUARD_MODEL=llama-3.3-70b-versatile is retired; clear it.
 
 ### Phase C: Hardening
-- [ ] C1 approve / --baseline
-- [ ] C2 --isolate
+- [x] C1 approve / --baseline (D5), tests/test_baseline.py
+- [ ] C2 --isolate (next)
 - [ ] C3 finding status
 - [ ] C4 capability table
 - [ ] C5 related work

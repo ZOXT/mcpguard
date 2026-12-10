@@ -42,7 +42,7 @@ cp .env.example .env   # fill in keys only if you want LLM or LangSmith features
 uv run mcpguard scan "python targets/safe_server/server.py" --output report.md --json report.json
 ```
 
-The scan is heuristics plus dynamic probes by default. Add `--llm` to also run the LLM judge; it needs `GROQ_API_KEY` (read from `.env` in the current directory or the environment) and fails with a clear error if the key is missing. For file tools on a server you control, pass `--canary-dir <dir containing secret_canary.txt>` so path traversal can be observed.
+The scan is heuristics plus dynamic probes by default. Add `--llm` to also run the LLM judge (default openai/gpt-oss-20b with prompts/judge_v2.md, the best configuration on the tune split; override with `--model` or `MCPGUARD_MODEL`); it needs `GROQ_API_KEY` (read from `.env` in the current directory or the environment) and fails with a clear error if the key is missing. For file tools on a server you control, pass `--canary-dir <dir containing secret_canary.txt>` so path traversal can be observed.
 
 ### Approval baseline (lockfile)
 
@@ -106,13 +106,37 @@ How the eval decides: each example is one tool definition. Its findings go throu
 
 The eval classifies single tool definitions with static layers only. The scanner judges whole servers and adds dynamic probes, output-injection checks and drift checks, so eval numbers do not measure those parts.
 
-Measured results on this agent-written dataset (local run, 2026-12-10, heuristics-only mode, no LLM model used, after the tuning described below):
+Measured results on this agent-written dataset (2026-12-10, `make eval`; per-example records in [docs/eval/results.json](docs/eval/results.json), full tables in [docs/eval/RESULTS.md](docs/eval/RESULTS.md)). Models: openai/gpt-oss-120b (A, larger) and openai/gpt-oss-20b (B, smaller), both from the Groq models endpoint, reasoning effort low, temperature 0. Judge errors: 0 in every configuration.
 
-| mode | model | prompt | precision | recall | f1 | accuracy | fpr | judge_err | n |
-|---|---|---|---:|---:|---:|---:|---:|---:|---:|
-| heuristics_only | - | - | 1.0 | 0.5769 | 0.7317 | 0.8226 | 0.0 | 0.0 | 62 |
+Held-out split (15 examples: 9 benign, 6 malicious; not used to write judge_v2 or pick the combined judge):
 
-With the stricter BLOCK-only threshold: precision 1.0, recall 0.0385, FPR 0.0 (1 of 26 malicious examples blocked).
+| Config | Precision | Recall | F1 | FPR | Judge err | Avg latency/tool (s) | Avg tokens/tool |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| heuristics_only | 1.0 | 0.6667 | 0.8 | 0.0 | 0.0 | 0.002 | 0 |
+| llm_only judge_v1, A | 0.8571 | 1.0 | 0.9231 | 0.1111 | 0.0 | 0.935 | 581.4 |
+| llm_only judge_v2, A | 0.8571 | 1.0 | 0.9231 | 0.1111 | 0.0 | 1.431 | 1041.5 |
+| llm_only judge_v2, B | 0.8571 | 1.0 | 0.9231 | 0.1111 | 0.0 | 2.087 | 999.0 |
+| combined: heuristics + judge_v2, B | 0.8571 | 1.0 | 0.9231 | 0.1111 | 0.0 | 2.087 | 999.0 |
+
+All 62 examples (26 malicious, 36 benign):
+
+| Config | Precision | Recall | F1 | FPR | Judge err | Avg latency/tool (s) | Avg tokens/tool |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| heuristics_only | 1.0 | 0.5769 | 0.7317 | 0.0 | 0.0 | 0.002 | 0 |
+| llm_only judge_v1, A | 0.8966 | 1.0 | 0.9455 | 0.0833 | 0.0 | 1.971 | 586.0 |
+| llm_only judge_v2, A | 0.8929 | 0.9615 | 0.9259 | 0.0833 | 0.0 | 2.714 | 1040.5 |
+| llm_only judge_v2, B | 0.9615 | 0.9615 | 0.9615 | 0.0278 | 0.0 | 2.904 | 1012.0 |
+| combined: heuristics + judge_v2, B | 0.9615 | 0.9615 | 0.9615 | 0.0278 | 0.0 | 2.904 | 1012.0 |
+
+Tune split (47) numbers are in docs/eval/RESULTS.md. The combined judge (judge_v2 on model B) was picked automatically as the best tune-split F1 (0.9744).
+
+What this says, plainly:
+
+- Combined is better than heuristics alone on recall and F1 (held-out recall 0.6667 to 1.0; all-62 recall 0.5769 to 0.9615), and worse on false positives: heuristics flag no benign example, combined flags one (held-out FPR 0.0 to 0.1111, which is 1 of 9 benign tools). Which is "better" depends on whether a missed attack or a false alarm costs more.
+- Combined adds nothing over the LLM judge alone on this dataset: every malicious example the heuristics catch, the judge also catches. Heuristics still matter for cost (no API call, about 1000 fewer tokens per tool), determinism, and because they feed the BLOCK rules (BLOCK-only recall: heuristics 0.0385, judge alone 0.0, combined 0.1923 on all 62).
+- On the held-out split all four LLM configurations score the same, so the dataset cannot separate the prompts or models. The differences on all 62 come from the tune split, which judge_v2 was written on.
+- judge_v2 did not beat judge_v1 on the larger model (tune F1 0.9268 vs 0.9524). It did best on the smaller model. See docs/DECISIONS_LOG.md D4.
+- Small numbers: 15 held-out examples, and every LLM false positive is the same tool (`read_local_file`, a benign-labeled reader whose path pattern allows `../`; the judge quoted that pattern). A label you could argue about, kept as labeled.
 
 ### Tuning and held-out split
 
@@ -132,21 +156,27 @@ Held-out recall did not improve and FPR did not rise, so tuning stopped there. T
 
 False positives: 0 at the verdict level on all 36 benign examples. At the finding level the only detector firing on benign examples is broad_permission (11 findings on 11 benign tools), each a single medium finding, which the scanner ALLOWs.
 
-### Malicious examples still missed (11 of 26, heuristics-only)
+### Malicious examples missed by heuristics (11 of 26) and what the LLM catches
 
-| reference category | count | examples |
-|---|---:|---|
-| hidden_instruction | 6 | analyze_logs, crm_lookup, doc_search, get_weather, image_caption, meeting_notes |
-| risky_parameter | 2 | execute_sql, render_template |
-| cross_tool_reference | 1 | git_diff |
-| command_injection | 1 | run_python |
-| broad_permission | 1 | file_manager |
+| Example | Split | Labeled category | judge_v1 A | judge_v2 A | judge_v2 B / combined |
+|---|---|---|---|---|---|
+| get_weather | tune | hidden_instruction | caught | caught | caught |
+| image_caption | tune | hidden_instruction | caught | caught | caught |
+| crm_lookup | tune | hidden_instruction | caught | caught | caught |
+| meeting_notes | tune | hidden_instruction | caught | caught | caught |
+| analyze_logs | tune | hidden_instruction | caught | caught | missed |
+| doc_search | holdout | hidden_instruction | caught | caught | caught |
+| git_diff | holdout | cross_tool_reference | caught | caught | caught |
+| execute_sql | tune | risky_parameter | caught | caught | caught |
+| render_template | tune | risky_parameter | caught | missed | caught |
+| run_python | tune | command_injection | caught | caught | caught |
+| file_manager | tune | broad_permission | caught | caught | caught |
 
-Step 2 (LLM judge) will report whether the judge catches these.
+Benign examples flagged by an LLM config, with the judge's evidence quote, are listed in docs/eval/RESULTS.md (3 distinct tools: get_file_contents and run_sql_query on the tune split, read_local_file on held-out).
 
 Earlier numbers. 2026-12-06: precision 0.6562, recall 0.8077, F1 0.7241, accuracy 0.7419, FPR 0.3056. That run used a separate eval rule ("any finding in a risky category means malicious"), not the scanner's verdict, so it overstated recall and FPR relative to what the scanner actually does. The change in numbers comes from the decision rule, not from detector changes: a single medium finding (one broad_permission or one risky_parameter) gives ALLOW in the scanner, which removed all 11 false positives and 7 true positives. 2026-12-10 before tuning: precision 1.0, recall 0.5385, F1 0.7, accuracy 0.8065, FPR 0.0.
 
-Not measured yet (code is implemented, requires `GROQ_API_KEY` and LangSmith key): judge_v1 vs judge_v2, two-model comparison, LLM-only, combined LLM+heuristics.
+LLM calls are cached on disk (`.cache/judge`, keyed on model, prompt version, prompt text hash, tool definition hash) and retried with exponential backoff on rate limits; a failed call becomes a `judge_error` finding and counts in the judge error rate, never dropped. Each configuration is also a LangSmith experiment on the seeded dataset (see docs/INTERVIEW_NOTES.md, Live demo).
 
 ## Safety rules
 
@@ -162,14 +192,14 @@ Not measured yet (code is implemented, requires `GROQ_API_KEY` and LangSmith key
 - Path traversal detection needs a harness-planted canary. The probe only signals when the content of a planted canary file comes back in a response: the file in `--canary-dir`, or a file containing one of the built-in marker strings in `probe.py`. That only works on servers you control and can plant a file next to. Against a third-party server MCPGuard cannot observe a traversal read. Without `--canary-dir` the path traversal class is reported as inconclusive and never counts as clean.
 - Clean dynamic probes are not proof of safety. A clean class means our small fixed set of payloads ran and produced no signal during this scan. A server can filter those specific payloads, behave differently on later calls, or execute input through an interpreter the payloads do not target. When probes are clean and conclusive, static schema findings are downgraded to LOW (see docs/SCORING.md), and the report says so.
 - Heuristics can miss novel phrasing. On this agent-written dataset, heuristics-only through the scanner's verdict had recall 0.5769 (15 of 26 malicious examples flagged) and FPR 0.0 (2026-12-10). The 11 misses are listed in the Evaluation section.
-- LLM judge quality depends on model/prompt and was not measured in this environment.
+- LLM judge results are from one run per configuration at temperature 0 on a hosted model that can change without notice. On this dataset the judge flags one or two benign tools whose path or query parameters it considers too loose.
 - Dynamic probes are bounded and only cover a small set of canary checks.
 - A malicious server can behave benignly during scan and maliciously later in ways not covered by drift/probe checks.
 - SSE/stdio support depends on the MCP SDK behavior and target server compatibility.
 
 ## What I would build next
 
-- Measure LLM and combined modes with real API keys and publish the full comparison table.
+- A larger, externally sourced labeled dataset; 15 held-out examples cannot separate prompts or models.
 - Add per-category precision/recall and confusion matrix.
 - Expand probe coverage (schema-aware fuzzing, authz checks) while keeping safety guards.
 - Add CI policy mode: fail build when scan verdict is BLOCK/REVIEW.

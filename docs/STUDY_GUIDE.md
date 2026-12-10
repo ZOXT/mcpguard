@@ -277,3 +277,24 @@ In-scan drift only sees changes that happen during one session. A real rug pull 
 1. Q: How is this different from drift detection? A: Drift compares two listings inside one scan; the baseline compares against what a human approved earlier. They catch different timing.
 2. Q: Why not block any change? A: Updates are normal. A change forces re-review; malicious content is judged on its own.
 3. Q: Can an attacker defeat it? A: Yes, by behaving the same in tool definitions and changing only server behavior, or by serving different definitions to different clients. The baseline covers definition text, not behavior.
+
+## Phase B: LLM evaluation and LangSmith
+
+### What changed
+- Model IDs come from the Groq /models endpoint: openai/gpt-oss-120b (A) and openai/gpt-oss-20b (B). The old llama defaults are no longer served.
+- judge.py: disk cache keyed on (model, prompt version, prompt text hash, tool hash); exponential backoff on 429 and 5xx honoring Retry-After; failures become judge_error findings. 6 tests with a fake client.
+- prompts/judge_v2.md written from the 47 tune examples only (two drafts, logged in DECISIONS_LOG D4).
+- Eval runner rewritten: per-example records (docs/eval/results.json), metrics per split, latency and tokens per tool, combined uses the best judge by tune F1, each config is a LangSmith experiment. scripts/eval_report.py writes docs/eval/RESULTS.md.
+- Scoring adds a warning note when the judge failed. scan --llm defaults to the best tune configuration.
+
+### Results (this agent-written dataset)
+- All 62: heuristics P 1.0 R 0.5769 FPR 0.0; combined (heuristics + judge_v2 B) P 0.9615 R 0.9615 FPR 0.0278.
+- Held-out 15: heuristics R 0.6667 FPR 0.0; every LLM config R 1.0 FPR 0.1111 (the same one benign tool).
+- 9 targets: no verdict changes with --llm.
+
+### Interview questions
+1. Q: Is combined better than heuristics? A: Better recall and F1, worse FPR (one benign tool flagged). On this dataset it adds nothing over the judge alone; heuristics matter for cost, determinism, and BLOCK rules.
+2. Q: Why did judge_v2 not beat judge_v1? A: The guidance meant to remove two false positives did not remove them and cost one catch on model A. I froze it after two drafts rather than fit 47 examples.
+3. Q: How do you know you did not tune on held-out? A: judge_v2 drafts were run with --split tune only; the combined judge is chosen in code by tune F1. The held-out split was committed before tuning. Caveat: I had seen the whole dataset earlier.
+4. Q: How do you handle rate limits? A: Backoff with Retry-After, and a cache so re-runs cost nothing. Failures are recorded as judge_error, never dropped. This run had zero rate-limit retries.
+5. Q: What did the judge-failure bug teach you? A: A fail-open layer must say when it failed. Now the verdict notes carry a warning.

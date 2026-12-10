@@ -34,9 +34,12 @@ from mcpguard.models import (
 )
 from mcpguard.taxonomy import refs_for_category
 
-# Current Groq model IDs, taken from the Groq /models endpoint (see docs/DECISIONS_LOG.md D2).
-DEFAULT_MODEL = "openai/gpt-oss-120b"
-SECOND_MODEL = "openai/gpt-oss-20b"
+# Current Groq model IDs, taken from the Groq /models endpoint (docs/DECISIONS_LOG.md D2).
+LARGE_MODEL = "openai/gpt-oss-120b"  # eval model A
+SMALL_MODEL = "openai/gpt-oss-20b"  # eval model B
+# Scanner default: the best judge configuration by tune-split F1 (docs/DECISIONS_LOG.md D6).
+DEFAULT_MODEL = SMALL_MODEL
+DEFAULT_PROMPT_VERSION = "judge_v2"
 PROMPT_DIR = Path(__file__).resolve().parents[2] / "prompts"
 CACHE_DIR = Path(os.environ.get("MCPGUARD_CACHE_DIR", ".cache/judge"))
 
@@ -57,7 +60,12 @@ def resolve_model(model: str | None = None) -> str:
     return model or os.environ.get("MCPGUARD_MODEL") or DEFAULT_MODEL
 
 
-def load_prompt(version: str = "judge_v1") -> str:
+def resolve_prompt_version(version: str | None = None) -> str:
+    """Explicit version, else MCPGUARD_PROMPT_VERSION, else DEFAULT_PROMPT_VERSION."""
+    return version or os.environ.get("MCPGUARD_PROMPT_VERSION") or DEFAULT_PROMPT_VERSION
+
+
+def load_prompt(version: str = DEFAULT_PROMPT_VERSION) -> str:
     path = PROMPT_DIR / f"{version}.md"
     if not path.exists():
         # Fallback for installed/package contexts.
@@ -240,7 +248,7 @@ async def judge_tool_detailed(
     tool: ToolDefinition,
     *,
     model: str | None = None,
-    prompt_version: str = "judge_v1",
+    prompt_version: str = DEFAULT_PROMPT_VERSION,
     client: Any | None = None,
     use_cache: bool = True,
 ) -> tuple[JudgeResult | Finding, JudgeCallStats]:
@@ -322,7 +330,7 @@ async def judge_tool(
     tool: ToolDefinition,
     *,
     model: str | None = None,
-    prompt_version: str = "judge_v1",
+    prompt_version: str = DEFAULT_PROMPT_VERSION,
     client: Any | None = None,
 ) -> JudgeResult | Finding:
     """Judge a tool definition using an LLM.
