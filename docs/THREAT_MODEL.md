@@ -62,6 +62,7 @@ Coverage and limits:
 - The default image (`mcpguard-isolate:py3.11-mcp1.30.0`, built automatically on first use) contains Python 3.11 and the `mcp` package only. Targets with other dependencies need their own image: build one and pass `--isolate-image <name>`.
 - The target script must live under the current working directory, because only that directory is mounted. The mount is read-only, so targets that write next to themselves fail to start (vulnerable_fs_server was changed to write its fixture files only when missing for this reason). Targets may write to `/tmp`.
 - The rest of the working directory is visible to the target (read-only). `.env` files at its top level are masked, but other secrets (key files, nested .env files, credentials in source) are not. Do not run `--isolate` from a directory holding secrets. The network is internal, so the target cannot send data out, but its tool output returns to the scanner and ends up in the report.
+- The target runs as uid 65534, so on Linux hosts its files must be world-readable (a normal git checkout is; a 0700 directory is not).
 - The isolated target always runs on Linux, so platform-specific probes use the POSIX variants.
 - Docker is not a strong security boundary against kernel exploits. This setup limits accidental and casual damage from a hostile server; it is not a sandbox for determined attackers. Use a VM for that.
 - Isolation applies to the target only. MCPGuard itself, the LLM judge call, and LangSmith tracing still run on the host.

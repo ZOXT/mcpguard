@@ -119,6 +119,10 @@ def test_env_files_are_masked(tmp_path: Path) -> None:
         "print(repr(open('/work/.env').read()), repr(open('/work/.env.example').read()))\n",
         encoding="utf-8",
     )
+    # The container runs as uid 65534; pytest creates tmp dirs as 0700 on Linux.
+    tmp_path.chmod(0o755)
+    for f in tmp_path.iterdir():
+        f.chmod(0o644)
     with I.IsolationSession("python show.py", workdir=tmp_path) as session:
         proc = subprocess.run(
             session.target_argv(),
