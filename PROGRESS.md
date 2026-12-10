@@ -77,4 +77,4 @@ All phases complete except D1 (skipped, documented). Final report delivered 2026
 - [x] 3 mcpguard-real-world: 103 examples (55 benign, 48 malicious), local JSON + LangSmith dataset
 - [x] 4 docs/real_world/EVAL.md: heuristics P 0.814 R 0.7292 FPR 0.1455; combined P 0.8 R 1.0 FPR 0.2182
 - [x] 5 README section, INTERVIEW_NOTES question 11, STUDY_GUIDE entry
-- [ ] 6 demo re-run
+- [x] 6 demo re-run after all changes: all 6 verdicts as expected, LLM step included
