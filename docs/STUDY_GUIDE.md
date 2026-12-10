@@ -1,5 +1,9 @@
 # MCPGuard Study Guide
 
+Entries are in the order the work was done. Numbers inside an entry were true when it was written; the current numbers (2026-12-10 final runs) are in README.md, docs/eval/RESULTS.md, and the summary below.
+
+Current summary: 9/9 targets match on Windows (Py 3.13) and Linux (Py 3.11), unchanged with --llm. Tests 123 passed, 1 skipped (Windows). Eval on 62 agent-written examples: heuristics P 1.0 R 0.5769 FPR 0.0; heuristics + judge_v2 (gpt-oss-20b) P 0.9615 R 0.9615 FPR 0.0278. External benchmark not run (image unavailable).
+
 This guide is updated after every milestone. It is meant to help explain the project in interviews.
 
 ## M1: Repo scaffolding, models, taxonomy, CI skeleton
@@ -364,3 +368,11 @@ The report displays text the target controls (tool names, descriptions, tool out
 
 ### Interview questions
 1. Q: How did you test the escaping? A: A report whose every field is a script/img/event-handler payload; the test checks no real tag has src, href, or on* attributes and no script tag exists.
+
+## Phase E2: Final numbers in the docs
+
+### What changed
+Re-ran the 9-target table on Windows (Py 3.13) and in the Linux test image (Py 3.11), both 9/9, and the test suite on both. README (architecture, demo targets table, evaluation), INTERVIEW_NOTES (pitches, demo script, 10 Q&A, Live demo), and DESIGN_DECISIONS (16 to 20) now use only those runs.
+
+### Interview questions
+1. Q: Where does each number come from? A: The eval numbers from docs/eval/results.json (per-example records), the target table from scripts/scan_targets.py, test counts from pytest on each platform. PROGRESS.md lists which run produced what.

@@ -46,8 +46,8 @@ Read this first after a context reset, then docs/DECISIONS_LOG.md and docs/. Nev
 
 ### Phase E: Polish
 - [x] E1 --html: src/mcpguard/html_report.py, tests/test_html_report.py
-- [ ] E2 docs numbers (next)
-- [ ] E3 clean clone test
+- [x] E2 docs: Windows 9/9 (Py3.13), Linux 9/9 (Py3.11 Docker); tests Win 123 passed 1 skipped, Linux container 120 passed 4 skipped
+- [ ] E3 clean clone test (next)
 - [ ] E4 CI green on final commit
 
 ## Skipped / blocked

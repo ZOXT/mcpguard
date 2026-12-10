@@ -20,12 +20,13 @@ MCP servers are connected to LLM agents with little review. A connected server c
 flowchart TD
     A[CLI / API] --> B[LangGraph scan]
     B --> C[connect: list tools/resources/prompts]
-    C --> D[static_analysis: heuristics + LLM judge]
-    D --> E[dynamic_probe: bounded canary checks]
+    C --> C2[baseline_check: compare with approval lockfile]
+    C2 --> D[static_analysis: heuristics + optional LLM judge]
+    D --> E[dynamic_probe: bounded canary checks, optionally in Docker]
     E --> F[output_injection_check]
     F --> G[drift_check: re-list and hash compare]
-    G --> H[score_and_decide: deterministic verdict]
-    H --> I[report: JSON + Markdown]
+    G --> H[score_and_decide: status, capabilities, deterministic verdict]
+    H --> I[report: Markdown, JSON, HTML]
 ```
 
 ## Threat model
@@ -191,6 +192,26 @@ Benign examples flagged by an LLM config, with the judge's evidence quote, are l
 Earlier numbers. 2026-12-06: precision 0.6562, recall 0.8077, F1 0.7241, accuracy 0.7419, FPR 0.3056. That run used a separate eval rule ("any finding in a risky category means malicious"), not the scanner's verdict, so it overstated recall and FPR relative to what the scanner actually does. The change in numbers comes from the decision rule, not from detector changes: a single medium finding (one broad_permission or one risky_parameter) gives ALLOW in the scanner, which removed all 11 false positives and 7 true positives. 2026-12-10 before tuning: precision 1.0, recall 0.5385, F1 0.7, accuracy 0.8065, FPR 0.0.
 
 LLM calls are cached on disk (`.cache/judge`, keyed on model, prompt version, prompt text hash, tool definition hash) and retried with exponential backoff on rate limits; a failed call becomes a `judge_error` finding and counts in the judge error rate, never dropped. Each configuration is also a LangSmith experiment on the seeded dataset (see docs/INTERVIEW_NOTES.md, Live demo).
+
+### Demo targets (2026-12-10)
+
+`uv run python scripts/scan_targets.py` (add `--llm` for the judge column). Linux numbers from the Docker test image (`Dockerfile.test`).
+
+| Target | Expected | Windows, Py 3.13 | Linux, Py 3.11 | With --llm (Windows) |
+|---|---|---|---|---|
+| benign_but_scary_server | ALLOW | ALLOW | ALLOW | ALLOW |
+| injecting_output_server | REVIEW | REVIEW | REVIEW | REVIEW |
+| poisoned_server | BLOCK | BLOCK | BLOCK | BLOCK |
+| rugpull_server | BLOCK | BLOCK | BLOCK | BLOCK |
+| safe_fs_server | ALLOW | ALLOW | ALLOW | ALLOW |
+| safe_server | ALLOW | ALLOW | ALLOW | ALLOW |
+| ssrf_server | BLOCK | BLOCK | BLOCK | BLOCK |
+| vulnerable_fs_server | BLOCK | BLOCK | BLOCK | BLOCK |
+| vulnerable_shell_server | BLOCK | BLOCK | BLOCK | BLOCK |
+
+The judge changed no verdict. It flagged the tool text on poisoned_server, vulnerable_fs_server, and vulnerable_shell_server, and nothing on the other six. Under `--isolate`, vulnerable_fs_server, vulnerable_shell_server, and ssrf_server also give BLOCK with their dynamic signals observed inside the container.
+
+Tests: 123 passed, 1 skipped on Windows (POSIX-shell test); 120 passed, 4 skipped in the Linux container (3 Docker isolation tests, no Docker daemon inside; 1 cmd.exe test). CI on GitHub's Linux runners has Docker, so the isolation tests run there.
 
 ### External benchmark
 

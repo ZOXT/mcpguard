@@ -90,3 +90,23 @@
 - Decision: The LLM judge runs only with `mcpguard scan --llm` or `eval --llm`. `.env` in the current directory is loaded at startup (existing environment variables win). If an LLM mode is requested and `GROQ_API_KEY` is missing, the command fails with a clear error before connecting to the target.
 - Alternative: Run the judge whenever `GROQ_API_KEY` happens to be set (previous behavior).
 - Why rejected: Once `.env` is loaded automatically, every scan would silently become an LLM scan, which changes verdicts, costs API calls, and makes heuristics-only results hard to reproduce.
+
+## 16. Approval baseline is separate from drift, and REVIEW rather than BLOCK
+
+A tool that mutates mid-session after being called (drift) has no benign explanation in this threat model and blocks. A tool that differs from the approved lockfile may be a legitimate update, so it forces review; malicious new text still meets the static rules. Lockfile hashes are recomputed on load. See docs/DECISIONS_LOG.md D5.
+
+## 17. --isolate fails closed
+
+Dynamic probes execute the target's code. When isolation is requested and Docker is unavailable, the scan stops before starting the target. The SSRF canary moves into a container on the same internal network so SSRF detection still works with no route to the host. See docs/THREAT_MODEL.md and DECISIONS_LOG D9.
+
+## 18. Finding status is separate from severity and does not change the verdict
+
+Severity is how bad it would be; status is how sure we are it is real (confirmed, suspicious, potential, untested). Keeping status out of scoring means adding it moved no verdict. See DECISIONS_LOG D10.
+
+## 19. The LLM judge configuration is chosen on the tune split only
+
+`scan --llm` uses the configuration with the best tune-split F1 (judge_v2 on openai/gpt-oss-20b). Held-out results tie across configurations and are reported as a tie. See DECISIONS_LOG D4 and D6.
+
+## 20. Reports treat target text as hostile
+
+Markdown, JSON, and HTML reports include tool descriptions and outputs written by the target. The HTML report escapes everything, has no JavaScript, and sets `default-src 'none'`.
