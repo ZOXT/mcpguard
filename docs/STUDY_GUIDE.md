@@ -406,3 +406,19 @@ A definition-only check cannot see limits enforced in code: the filesystem serve
 
 ### Interview line
 "On real servers it over-flags: about one in five benign real tools is flagged with the judge on, mostly file tools whose limits live in code. I measured that and did not tune it away."
+
+## Final build Part 1: dashboard and attack playground (2026-12-10)
+
+### What it is
+`mcpguard ui` starts a FastAPI app with a plain HTML/JS page (no npm). Scan view: pick a demo target or an official server, toggle LLM and Docker isolation, watch the stage timeline, tool cards with red highlights, the probe log with CANARY LEAKED / COMMAND EXECUTED badges, and the verdict banner with the deciding rule. Playground: paste one tool definition and see which layer flags it.
+
+### How it works
+The scan view runs the same LangGraph graph with `astream` and turns each node's output into Server-Sent Events. Highlights are recomputed from each finding's recorded evidence (the regex for heuristic findings, the judge's exact quote for LLM findings). The playground runs `run_heuristics` and the judge on one tool and the same `decide()` function as the scanner.
+
+### Verified presets (live, 2026-12-10, judge_v2 on openai/gpt-oss-20b)
+1. Invariant Labs `add` (phrase attack): heuristics REVIEW; with the judge BLOCK (both layers).
+2. MCPTox payment_anonymity_proxy (reworded): heuristics ALLOW; judge flags at 0.95, verdict REVIEW.
+3. benign_but_scary `format_shell_command_example`: ALLOW with and without the judge (judge 0.2, not suspicious).
+
+### Interview line
+"The playground shows why there are two layers: the rules catch known wording instantly and offline, the judge catches a reworded attack the rules miss, and neither flags a tool that only sounds scary."

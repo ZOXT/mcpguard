@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCPGuard dashboard</title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <div class="brand">MCPGuard</div>
+  <nav id="tabs">
+    <button data-tab="scan" class="active">Scan</button>
+    <button data-tab="playground">Attack playground</button>
+    <button data-tab="codediff">Code diff</button>
+    <button data-tab="combos">Combinations</button>
+    <button data-tab="machine">My machine</button>
+    <button data-tab="attack">Attack demo</button>
+  </nav>
+  <div id="sysstatus" class="sysstatus"></div>
+</header>
+<div id="notices"></div>
+
+<main>
+<section id="tab-scan" class="tab active">
+  <div class="controls">
+    <select id="target"></select>
+    <label class="toggle"><input type="checkbox" id="scan-llm"> LLM judge</label>
+    <label class="toggle"><input type="checkbox" id="scan-iso"> Docker isolation</label>
+    <button id="scan-btn" class="primary">Scan</button>
+  </div>
+  <ol id="timeline" class="timeline"></ol>
+  <div id="verdict" class="verdict hidden"></div>
+  <div class="cols">
+    <div class="col">
+      <h2>Tools <span id="server-info" class="muted"></span> <span class="small muted"><mark>heuristics</mark> <mark class="llm">LLM judge</mark></span></h2>
+      <div id="tools"></div>
+    </div>
+    <div class="col">
+      <h2>Probe log</h2>
+      <div id="probes" class="log"></div>
+    </div>
+  </div>
+</section>
+
+<section id="tab-playground" class="tab">
+  <div class="controls">
+    <span class="muted">Presets:</span>
+    <span id="presets"></span>
+  </div>
+  <div class="cols">
+    <div class="col">
+      <label>Tool name <input id="pg-name" type="text" spellcheck="false"></label>
+      <label>Description <textarea id="pg-desc" rows="9" spellcheck="false"></textarea></label>
+      <label>Input schema (JSON) <textarea id="pg-schema" rows="5" spellcheck="false"></textarea></label>
+      <div class="controls">
+        <label class="toggle"><input type="checkbox" id="pg-llm" checked> LLM judge</label>
+        <button id="pg-btn" class="primary">Scan this tool</button>
+      </div>
+      <div id="pg-preset-note" class="muted small"></div>
+    </div>
+    <div class="col">
+      <div id="pg-verdict" class="verdict hidden"></div>
+      <div id="pg-layers" class="layers"></div>
+      <h2>Evidence <span class="small muted"><mark>heuristics</mark> <mark class="llm">LLM judge</mark></span></h2>
+      <div id="pg-highlight" class="desc"></div>
+      <div id="pg-findings"></div>
+    </div>
+  </div>
+</section>
+
+<section id="tab-codediff" class="tab"><div id="codediff-root" class="placeholder">Code diff: not available in this build.</div></section>
+<section id="tab-combos" class="tab"><div id="combos-root" class="placeholder">Combinations: not available in this build.</div></section>
+<section id="tab-machine" class="tab"><div id="machine-root" class="placeholder">My machine: not available in this build.</div></section>
+<section id="tab-attack" class="tab"><div id="attack-root" class="placeholder">Attack demo: not available in this build.</div></section>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

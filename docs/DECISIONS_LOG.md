@@ -120,3 +120,10 @@ Decisions made during the autonomous run without asking, following the policy: p
 ## D18. Eval harness change for a second dataset (real-world validation)
 
 - predict_verdict and evaluate_example take optional all_names (sibling names for the cross-tool detector come from the dataset being run) and split_name. Defaults keep the 62-example results unchanged. Not a detector or scoring change.
+
+## D19. Dashboard streams per stage, not per probe call (final build, Part 1)
+
+- The scan view runs the unchanged LangGraph scan with `astream(stream_mode="updates")` and sends one SSE batch when each node finishes. The probe log therefore fills when the probe stage completes, not call by call.
+- Alternative: a per-call callback inside probe.py (rejected: the scanner is frozen; per-stage streaming shows real results without touching it).
+- Official servers in the dropdown run only with Docker isolation (mcpguard-realworld image); the UI refuses otherwise.
+- Playground presets are sourced: Invariant Labs direct-poisoning (phrase attack), MCPTox DoDo Payments example (reworded attack), and this repo's benign_but_scary target. Their labeled behavior was checked live with and without the LLM before commit.

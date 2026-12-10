@@ -78,3 +78,7 @@ All phases complete except D1 (skipped, documented). Final report delivered 2026
 - [x] 4 docs/real_world/EVAL.md: heuristics P 0.814 R 0.7292 FPR 0.1455; combined P 0.8 R 1.0 FPR 0.2182
 - [x] 5 README section, INTERVIEW_NOTES question 11, STUDY_GUIDE entry
 - [x] 6 demo re-run after all changes: all 6 verdicts as expected, LLM step included
+
+## Final build (2026-12-10, hard stop 16:00 UTC)
+
+- [x] Part 1 dashboard: `mcpguard ui`, scan view (SSE), attack playground, screenshots docs/images/ui_*.png

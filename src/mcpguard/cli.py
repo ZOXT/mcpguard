@@ -191,5 +191,17 @@ def taxonomy() -> None:
     raise typer.Exit(code=1)
 
 
+@app.command()
+def ui(
+    port: int = typer.Option(8765, "--port", help="Port for the local dashboard."),
+    no_browser: bool = typer.Option(False, "--no-browser", help="Do not open a browser."),
+) -> None:
+    """Start the local dashboard (scan view, attack playground) at http://127.0.0.1:PORT."""
+    _load_environment()
+    from mcpguard.ui.server import run
+
+    run(port=port, open_browser=not no_browser)
+
+
 if __name__ == "__main__":
     app()
