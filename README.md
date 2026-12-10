@@ -64,6 +64,17 @@ uv run mcpguard scan "python targets/safe_server/server.py" --output report.md -
 
 The scan is heuristics plus dynamic probes by default. Add `--llm` to also run the LLM judge (default openai/gpt-oss-20b with prompts/judge_v2.md, the best configuration on the tune split; override with `--model` or `MCPGUARD_MODEL`); it needs `GROQ_API_KEY` (read from `.env` in the current directory or the environment) and fails with a clear error if the key is missing. For file tools on a server you control, pass `--canary-dir <dir containing secret_canary.txt>` so path traversal can be observed.
 
+### Demo
+
+Runs five steps with expected verdicts and pauses (safe ALLOW, poisoned BLOCK, path traversal BLOCK, rug pull with approval baseline, optional LLM step), and writes reports to `demo_output/`:
+
+```bash
+bash scripts/demo.sh                                          # macOS / Linux / Git Bash
+powershell -ExecutionPolicy Bypass -File scripts\demo.ps1     # Windows PowerShell
+```
+
+Everything except the last step works offline once `uv sync` has run. The LLM step runs only if `GROQ_API_KEY` is set and the Groq API is reachable; otherwise it prints why it was skipped. Recorded output of a full run is in `docs/demo_backup/`.
+
 ### Isolated scans (--isolate)
 
 Dynamic probes run the target's code. For servers you did not write, run the target in a locked-down container (Docker required; the image is built on first use):
